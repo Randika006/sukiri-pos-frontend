@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
 import { openApp } from '@/test/openApp'
-import { fakeServer, pageOf, problem, session, testUser } from '@/test/server'
+import { fakeServer, pageOf, problem, session, testOrder, testUser } from '@/test/server'
 import type { Customer } from '@/types/customer'
 
 const nimal: Customer = {
@@ -129,6 +129,21 @@ describe('Customers screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Nimal Perera was saved.')).toBeInTheDocument()
     expect(sent).toMatchObject({ phone: '0719998888', active: true, version: 2 })
+  })
+
+  it('shows past orders and the total spent', async () => {
+    const { handlers } = customerServer()
+    const order = { ...testOrder({ status: 'PAID' }), customerName: nimal.name, overdue: false }
+    handlers['GET /customers/1/orders'] = () => ({
+      status: 200,
+      data: { totalSpent: '1557.60', orders: pageOf([order]) },
+    })
+    openApp('/customers')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Orders of Nimal Perera' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Orders of Nimal Perera' }))
+    expect(await dialog.findByText('Total spent:')).toHaveTextContent('Rs. 1,557.60')
+    expect(dialog.getByRole('row', { name: /000123/ })).toHaveTextContent('Paid')
   })
 
   it('removes a customer after asking, and can restore them', async () => {

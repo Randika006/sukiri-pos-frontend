@@ -1,4 +1,4 @@
-import { Contact, Pencil, Trash2 } from 'lucide-react'
+import { ClipboardList, Contact, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
@@ -18,8 +18,10 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { Customer } from '@/types/customer'
+import { CustomerOrdersDialog } from './CustomerOrdersDialog'
 
-type OpenDialog = { kind: 'add'; searched?: string } | { kind: 'edit' | 'remove'; customer: Customer }
+type RowDialog = 'orders' | 'edit' | 'remove'
+type OpenDialog = { kind: 'add'; searched?: string } | { kind: RowDialog; customer: Customer }
 
 export function CustomersPage() {
   const [search, setSearch] = useState('')
@@ -141,6 +143,7 @@ export function CustomersPage() {
           }}
         />
       )}
+      {dialog?.kind === 'orders' && <CustomerOrdersDialog customer={dialog.customer} onClose={close} />}
       {dialog?.kind === 'remove' && (
         <ConfirmDialog
           title={`Remove ${dialog.customer.name}?`}
@@ -155,7 +158,7 @@ export function CustomersPage() {
   )
 }
 
-type CustomerRowProps = { customer: Customer; onOpen: (kind: 'edit' | 'remove') => void }
+type CustomerRowProps = { customer: Customer; onOpen: (kind: RowDialog) => void }
 
 function CustomerRow({ customer, onOpen }: CustomerRowProps) {
   const updateCustomer = useUpdateCustomer()
@@ -191,6 +194,11 @@ function CustomerRow({ customer, onOpen }: CustomerRowProps) {
         <div className="flex justify-end gap-1">
           {customer.active ? (
             <>
+              <IconButton
+                icon={ClipboardList}
+                label={`Orders of ${customer.name}`}
+                onClick={() => onOpen('orders')}
+              />
               <IconButton icon={Pencil} label={`Edit ${customer.name}`} onClick={() => onOpen('edit')} />
               <IconButton icon={Trash2} label={`Remove ${customer.name}`} onClick={() => onOpen('remove')} />
             </>
