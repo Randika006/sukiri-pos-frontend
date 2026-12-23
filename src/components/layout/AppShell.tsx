@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { toApiError } from '@/api/errors'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
+import { Toaster } from '@/components/ui/sonner'
 import { useAuth, useCurrentUser } from '@/context/auth-context'
 import { cn } from '@/lib/utils'
 import { screensFor } from '@/routes/navigation'
@@ -85,6 +86,7 @@ export function AppShell() {
         <ErrorMessage>{logoutError}</ErrorMessage>
         <Outlet />
       </main>
+      <Toaster position="bottom-right" closeButton />
     </div>
   )
 }

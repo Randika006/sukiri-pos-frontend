@@ -12,3 +12,12 @@ export type ProblemResponse = {
   reference?: string
   [extra: string]: unknown
 }
+
+export type PageOf<T> = {
+  content: T[]
+  /** Starts at 0 */
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
