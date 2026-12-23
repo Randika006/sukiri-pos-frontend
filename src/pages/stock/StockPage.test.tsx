@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
 import { openApp } from '@/test/openApp'
-import { fakeServer, pageOf, problem, session, testIngredient, testUser } from '@/test/server'
+import { fakeServer, pageOf, problem, session, testIngredient, testSettings, testUser } from '@/test/server'
 
 const chicken = testIngredient()
 const eggs = testIngredient({ id: 2, name: 'Eggs', unit: 'PIECE', quantity: '5.000', lowStockLevel: '10.000', low: true })
@@ -12,6 +12,7 @@ const oil = testIngredient({ id: 3, name: 'Oil', unit: 'MILLILITRE', quantity: '
 function stockServer() {
   return fakeServer({
     'POST /auth/refresh': () => session(testUser()),
+    'GET /settings': () => ({ status: 200, data: testSettings() }),
     'GET /ingredients': ({ params }) => ({
       status: 200,
       // Two pages, to check that both are loaded
@@ -65,6 +66,27 @@ describe('Stock screen', () => {
       vatPaid: '324.00',
       vatReclaimable: false,
     })
+  })
+
+  it('counts supplier VAT as a cost when the business is not VAT-registered', async () => {
+    const { handlers } = stockServer()
+    handlers['GET /settings'] = () => ({ status: 200, data: testSettings({ vatRegistered: false }) })
+    let sent: unknown
+    handlers['POST /ingredients/1/deliveries'] = ({ body }) => {
+      sent = body
+      return saved('2500.000')
+    }
+    openApp('/stock')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Update stock of Chicken' }))
+    await userEvent.type(screen.getByLabelText('Quantity received'), '1000')
+    await userEvent.type(screen.getByLabelText('Total cost before VAT'), '1000')
+    await userEvent.type(screen.getByLabelText('VAT paid (optional)'), '180')
+    expect(await screen.findByText(/the business is not VAT-registered/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /claim this VAT/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add delivery' }))
+
+    await waitFor(() => expect(sent).toMatchObject({ vatPaid: '180', vatReclaimable: false }))
   })
 
   it('needs a reason for a correction, and shows when stock is too low for it', async () => {

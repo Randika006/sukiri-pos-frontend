@@ -3,6 +3,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
@@ -92,4 +93,30 @@ type TextareaFieldProps = Omit<ComponentProps<typeof Textarea>, 'name'> & FieldP
 export function TextareaField({ name, label, hint, hideLabel, ...textarea }: TextareaFieldProps) {
   const { control, frame } = useFormField({ name, label, hint, hideLabel })
   return frame(<Textarea {...textarea} {...control} />)
+}
+
+type SwitchFieldProps = Pick<FieldProps, 'name' | 'label' | 'hint'>
+
+/** An on/off choice held by Formik as true or false */
+export function SwitchField({ name, label, hint }: SwitchFieldProps) {
+  const id = useId()
+  const [{ value }, , { setValue }] = useField<boolean>(name)
+  return (
+    <div>
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <Label htmlFor={id}>{label}</Label>
+        <Switch
+          id={id}
+          checked={value}
+          onCheckedChange={(checked) => setValue(checked)}
+          aria-describedby={hint && `${id}-hint`}
+        />
+      </div>
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
+    </div>
+  )
 }

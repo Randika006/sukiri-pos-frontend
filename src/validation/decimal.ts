@@ -11,6 +11,11 @@ export const money = () => decimal(10, 2, 'Enter an amount in rupees without com
 
 export const quantity = () => decimal(11, 3, 'Enter a number without commas, such as 1500 or 0.5.')
 
+export const percent = () => {
+  const hint = 'Enter a percentage from 0 to 100, with up to 2 decimals.'
+  return decimal(3, 2, hint).test('at-most-100', hint, (value) => !value || Number(value) <= 100)
+}
+
 export function aboveZero(value: string | undefined) {
   return !value || !isZero(value)
 }

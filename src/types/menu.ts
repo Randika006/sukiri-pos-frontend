@@ -39,6 +39,8 @@ export type Recipe = {
   itemName: string
   version: number
   price: string
+  /** The price without any service charge or VAT it includes */
+  revenue: string
   lines: RecipeLine[]
   estimatedFoodCost: string | null
   estimatedProfit: string | null

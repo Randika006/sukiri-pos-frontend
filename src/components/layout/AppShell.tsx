@@ -82,7 +82,7 @@ export function AppShell() {
           </section>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6">
+      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6">
         <ErrorMessage>{logoutError}</ErrorMessage>
         <Outlet />
       </main>

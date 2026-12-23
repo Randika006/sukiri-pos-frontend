@@ -1,15 +1,14 @@
 import { useFormikContext } from 'formik'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { ApiError, toApiError } from '@/api/errors'
 import type { StockChange } from '@/api/stock'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
-import { FormField, SelectField } from '@/components/common/FormField'
-import { Label } from '@/components/ui/label'
+import { FormField, SelectField, SwitchField } from '@/components/common/FormField'
 import { NativeSelectOption } from '@/components/ui/native-select'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useSettings } from '@/hooks/useSettings'
 import { useChangeStock } from '@/hooks/useStock'
 import { addQuantities, formatQuantity, isZero, unitSymbols } from '@/lib/quantity'
 import type { Ingredient } from '@/types/stock'
@@ -22,6 +21,8 @@ type WithoutKey<T> = T extends unknown ? Omit<T, 'requestKey'> : never
 
 export function StockDialog({ ingredient, onClose }: StockDialogProps) {
   const changeStock = useChangeStock(ingredient.id)
+  // Only a hint for the form: the server applies the real setting.
+  const vatRegistered = useSettings().data?.vatRegistered ?? true
   // One key for as long as the dialog is open, so that a repeat after a lost connection is counted once.
   const [requestKey] = useState(() => crypto.randomUUID())
   const [unsure, setUnsure] = useState(false)
@@ -80,7 +81,7 @@ export function StockDialog({ ingredient, onClose }: StockDialogProps) {
                 quantity: quantity.trim(),
                 costBeforeVat: costBeforeVat.trim(),
                 vatPaid: vatPaid.trim() || '0',
-                vatReclaimable,
+                vatReclaimable: vatReclaimable && vatRegistered,
               })
             }
           >
@@ -100,7 +101,7 @@ export function StockDialog({ ingredient, onClose }: StockDialogProps) {
               inputMode="decimal"
               autoComplete="off"
             />
-            <VatSwitch />
+            <VatSwitch vatRegistered={vatRegistered} />
           </DialogForm>
         </TabsContent>
 
@@ -188,27 +189,27 @@ function QuantityField({ ingredient: { quantity: held, unit }, label, removes = 
   )
 }
 
-function VatSwitch() {
-  const id = useId()
-  const { values, setFieldValue } = useFormikContext<{ vatPaid: string; vatReclaimable: boolean }>()
+function VatSwitch({ vatRegistered }: { vatRegistered: boolean }) {
+  const { values } = useFormikContext<{ vatPaid: string; vatReclaimable: boolean }>()
   if (!values.vatPaid.trim() || isZero(values.vatPaid.trim())) {
     return null
   }
-  return (
-    <div>
-      <div className="flex min-h-11 items-center justify-between gap-4">
-        <Label htmlFor={id}>You can claim this VAT back</Label>
-        <Switch
-          id={id}
-          checked={values.vatReclaimable}
-          onCheckedChange={(checked) => setFieldValue('vatReclaimable', checked)}
-        />
-      </div>
-      <p className="text-muted-foreground">
-        {values.vatReclaimable
-          ? 'It is not counted in the ingredient’s cost.'
-          : 'It is added to the ingredient’s cost.'}
+  if (!vatRegistered) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        It is added to the ingredient’s cost, because the business is not VAT-registered.
       </p>
-    </div>
+    )
+  }
+  return (
+    <SwitchField
+      name="vatReclaimable"
+      label="You can claim this VAT back"
+      hint={
+        values.vatReclaimable
+          ? 'It is not counted in the ingredient’s cost.'
+          : 'It is added to the ingredient’s cost.'
+      }
+    />
   )
 }

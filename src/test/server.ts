@@ -3,6 +3,7 @@ import { apiClient } from '@/api/client'
 import { authClient } from '@/api/session'
 import type { PageOf } from '@/types/api'
 import type { User } from '@/types/auth'
+import type { Settings } from '@/types/settings'
 import type { Ingredient } from '@/types/stock'
 
 export type FakeRequest = { body: unknown; params: Record<string, unknown>; token?: string }
@@ -73,6 +74,29 @@ export function testIngredient(changes: Partial<Ingredient> = {}): Ingredient {
     averageUnitCost: '0.320000',
     active: true,
     version: 0,
+    ...changes,
+  }
+}
+
+export function testSettings(changes: Partial<Settings> = {}): Settings {
+  return {
+    businessName: 'Sukiri Hotel',
+    address: null,
+    phone: null,
+    receiptFooter: 'Thank you! Come again.',
+    tin: null,
+    serviceChargeRate: '10.00',
+    serviceChargeOnDineIn: true,
+    serviceChargeOnTakeaway: false,
+    vatRegistered: true,
+    vatRate: '18.00',
+    pricesIncludeServiceCharge: false,
+    pricesIncludeVat: false,
+    cashierDiscountLimit: '10.00',
+    ssclRegistered: false,
+    ssclRate: '2.50',
+    ssclLiableShare: '100.00',
+    version: 3,
     ...changes,
   }
 }
