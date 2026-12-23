@@ -24,8 +24,11 @@ describe('Users screen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Add user' }))
-    await userEvent.type(dialog.getByLabelText('Full name'), 'Nimal')
+    await userEvent.type(dialog.getByLabelText('Full name'), 'නිමල්')
     await userEvent.type(dialog.getByLabelText('Username'), 'nimal')
+    expect(await dialog.findByText(/Use English letters/)).toBeInTheDocument()
+    await userEvent.clear(dialog.getByLabelText('Full name'))
+    await userEvent.type(dialog.getByLabelText('Full name'), 'Nimal')
     await userEvent.type(dialog.getByLabelText('Temporary password'), 'welcome-1')
     await userEvent.click(dialog.getByRole('button', { name: 'Add user' }))
     expect(await dialog.findByText('This password is too long.')).toBeInTheDocument()
