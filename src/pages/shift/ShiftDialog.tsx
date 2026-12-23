@@ -194,8 +194,9 @@ function Figures({ shift, result }: { shift: Shift; result: ShiftResult }) {
         </div>
       </div>
       {result.differenceReason && <p className="wrap-anywhere">Reason: {result.differenceReason}</p>}
-      <div className="border-t pt-2">
+      <div className="space-y-1 border-t pt-2">
         <Row label="Card sales (not in the drawer)" amount={result.cardSales} />
+        <Row label="Card refunds (not in the drawer)" amount={`-${result.cardRefunds}`} />
       </div>
     </dl>
   )

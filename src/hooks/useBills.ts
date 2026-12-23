@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as api from '@/api/bills'
+import type { Order } from '@/types/order'
 import { isPrinting } from '@/types/print'
 import { reloadOrder, storeOrder } from './useOrders'
 import { shiftsKey } from './useShifts'
@@ -24,10 +25,11 @@ export function usePrintBill(orderId: number) {
   })
 }
 
-export function usePayOrder(orderId: number) {
+/** For a payment or a void: both change the order, its bill and the drawer. */
+function useMoneyChange<Input>(orderId: number, change: (input: Input) => Promise<Order>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payment: api.NewPayment) => api.payOrder(orderId, payment),
+    mutationFn: change,
     onSuccess: (order) => {
       storeOrder(queryClient, order)
       void queryClient.invalidateQueries({ queryKey: shiftsKey })
@@ -35,4 +37,12 @@ export function usePayOrder(orderId: number) {
     // Another till may have changed or paid it.
     onError: () => reloadOrder(queryClient, orderId),
   })
+}
+
+export function usePayOrder(orderId: number) {
+  return useMoneyChange(orderId, (payment: api.NewPayment) => api.payOrder(orderId, payment))
+}
+
+export function useVoidOrder(orderId: number) {
+  return useMoneyChange(orderId, (request: api.OrderVoid) => api.voidOrder(orderId, request))
 }

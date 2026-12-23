@@ -33,6 +33,7 @@ const shortBy = (countedCash: string, difference: string): Shift['result'] => ({
   difference,
   differenceReason: null,
   cardSales: '0.00',
+  cardRefunds: '0.00',
 })
 
 const closed: Partial<Shift> = {

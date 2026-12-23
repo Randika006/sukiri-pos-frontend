@@ -1,5 +1,5 @@
 import type { Bill, PaymentMethod } from '@/types/bill'
-import type { Order } from '@/types/order'
+import type { Approval, Order } from '@/types/order'
 import { apiClient } from './client'
 
 export type NewPayment = {
@@ -10,6 +10,8 @@ export type NewPayment = {
   cashReceived?: string
   cardReference?: string
 }
+
+export type OrderVoid = { requestKey: string; reason: string; approval?: Approval }
 
 /** @returns null when the order has no bill yet */
 export async function getBill(orderId: number): Promise<Bill | null> {
@@ -22,4 +24,8 @@ export async function printBill(orderId: number): Promise<Bill> {
 
 export async function payOrder(orderId: number, payment: NewPayment): Promise<Order> {
   return (await apiClient.post<Order>(`/orders/${orderId}/payment`, payment)).data
+}
+
+export async function voidOrder(orderId: number, request: OrderVoid): Promise<Order> {
+  return (await apiClient.post<Order>(`/orders/${orderId}/void`, request)).data
 }
