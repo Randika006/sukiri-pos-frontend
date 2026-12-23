@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AxiosError } from 'axios'
 import { openApp } from '@/test/openApp'
-import { fakeServer, notLoggedIn, problem, session, testUser } from '@/test/server'
+import { fakeServer, notLoggedIn, pageOf, problem, session, testUser } from '@/test/server'
 
 const cashier = testUser({ id: 2, username: 'nimal', fullName: 'Nimal', role: 'CASHIER' })
 
@@ -111,6 +111,7 @@ describe('login', () => {
 
   it('logs out, and says so when that fails', async () => {
     const { handlers } = fakeServer({
+      'GET /orders': () => ({ status: 200, data: pageOf([]) }),
       'POST /auth/refresh': () => session(cashier),
       'POST /auth/logout': () => problem(500, 'INTERNAL_ERROR', 'Something went wrong.'),
     })
