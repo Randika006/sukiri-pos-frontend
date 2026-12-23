@@ -28,4 +28,8 @@ export const orderLineSchema = yup.object({
   notes: printable(100),
 })
 
+export const cancelSchema = yup.object({
+  reason: yup.string().trim().required('Enter the reason.').max(255, 'Use at most 255 characters.'),
+})
+
 export const tableSchema = printable(20)

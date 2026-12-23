@@ -1,9 +1,12 @@
-import { Minus, Pencil, Percent, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { Ban, ChefHat, Minus, Pencil, Percent, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { toApiError } from '@/api/errors'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { IconButton } from '@/components/common/IconButton'
 import { Money } from '@/components/common/Money'
+import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderTotals } from '@/components/order/OrderTotals'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,8 +14,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatOrderNumber } from '@/lib/order'
 import { formatPhone } from '@/lib/phone'
+import { cn } from '@/lib/utils'
 import type { Order, OrderCustomer, OrderLine, OrderType } from '@/types/order'
 import { tableSchema } from '@/validation/order'
+import { CancelDialog } from './CancelDialog'
 import { CustomerPicker } from './CustomerPicker'
 import { DiscountDialog } from './DiscountDialog'
 import { LineDialog } from './LineDialog'
@@ -26,16 +31,30 @@ type OrderPanelProps = {
   editor: ReturnType<typeof useOrderEditor>
 }
 
-type OpenDialog = { kind: 'customer' | 'discount' | 'cancel' } | { kind: 'line' | 'lineDiscount'; lineId: number }
+type LineDialogKind = 'line' | 'lineDiscount' | 'cancelLine'
+type OpenDialog = { kind: 'customer' | 'discount' | 'cancel' } | { kind: LineDialogKind; lineId: number }
 
 const typeNames: Record<OrderType, string> = { DINE_IN: 'Dine-in', TAKEAWAY: 'Takeaway' }
 
 export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelProps) {
   const [dialog, setDialog] = useState<OpenDialog>()
+  const [sendFailure, setSendFailure] = useState<{ order: Order; message: string }>()
   const close = () => setDialog(undefined)
   const { orderType, tableRef, customer } = order ?? draft
   const chosenLine =
     dialog && 'lineId' in dialog ? order?.lines.find(({ id }) => id === dialog.lineId) : undefined
+
+  const toSend = order?.lines.filter(({ status }) => status === 'PENDING').length ?? 0
+
+  async function send(order: Order) {
+    setSendFailure(undefined)
+    try {
+      await editor.send()
+      toast.success(`Order ${formatOrderNumber(order.id)} was sent to the kitchen.`)
+    } catch (error) {
+      setSendFailure({ order, message: describeSendFailure(error) })
+    }
+  }
 
   function chooseCustomer(chosen: OrderCustomer | null) {
     if (order) {
@@ -102,6 +121,14 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       {order && (
         <>
           <OrderTotals order={order} />
+          {/* A failure is about the order as it was. Any change to it may have solved the problem. */}
+          {sendFailure?.order === order && <ErrorMessage>{sendFailure.message}</ErrorMessage>}
+          {toSend > 0 && (
+            <Button size="lg" disabled={editor.isPending} onClick={() => send(order)}>
+              <ChefHat aria-hidden="true" />
+              {order.status === 'DRAFT' ? 'Send to kitchen' : `Send ${toSend} more to kitchen`}
+            </Button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
@@ -111,15 +138,14 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
               <Percent aria-hidden="true" />
               {order.discount ? 'Edit discount' : 'Discount'}
             </Button>
-            {order.status === 'DRAFT' && (
-              <Button variant="destructive" onClick={() => setDialog({ kind: 'cancel' })}>
-                Cancel order
-              </Button>
-            )}
+            <Button variant="destructive" onClick={() => setDialog({ kind: 'cancel' })}>
+              Cancel order
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
-            The order is saved. Sending it to the kitchen and taking payment have not been built yet.
-          </p>
+          <KitchenTickets orderId={order.id} />
+          {order.status === 'SENT' && (
+            <p className="text-sm text-muted-foreground">The bill and payment have not been built yet.</p>
+          )}
         </>
       )}
 
@@ -143,7 +169,26 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       {dialog?.kind === 'line' && chosenLine && (
         <LineDialog line={chosenLine} onSave={(changes) => editor.saveLine(chosenLine.id, changes)} onClose={close} />
       )}
-      {dialog?.kind === 'cancel' && order && (
+      {dialog?.kind === 'cancelLine' && chosenLine && (
+        <CancelDialog
+          title={`Cancel ${chosenLine.quantity} × ${chosenLine.itemName}?`}
+          submitLabel="Cancel the item"
+          onCancelled={(reason) => editor.cancelLine(chosenLine.id, reason)}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === 'cancel' && order?.status === 'SENT' && (
+        <CancelDialog
+          title={`Cancel order ${formatOrderNumber(order.id)}?`}
+          submitLabel="Cancel the order"
+          onCancelled={async (reason) => {
+            await editor.cancel(reason)
+            toast.success(`Order ${formatOrderNumber(order.id)} was cancelled.`)
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === 'cancel' && order?.status === 'DRAFT' && (
         <ConfirmDialog
           title={`Cancel order ${formatOrderNumber(order.id)}?`}
           description="Nothing was sent to the kitchen, so no stock was used. A cancelled order cannot be opened again."
@@ -158,6 +203,16 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       )}
     </aside>
   )
+}
+
+/** Names the items that a missing ingredient is for, so the cashier knows what to take off. */
+function describeSendFailure(error: unknown): string {
+  const { code, message, problem } = toApiError(error)
+  if (code !== 'INSUFFICIENT_STOCK') {
+    return message
+  }
+  const items = new Set(((problem?.shortages ?? []) as { items: string[] }[]).flatMap((shortage) => shortage.items))
+  return `${message} Needed for: ${[...items].join(', ')}.`
 }
 
 /** Saved when the cashier leaves the box or presses Enter */
@@ -206,16 +261,22 @@ function TableField({ saved, onSave }: { saved: string; onSave: (table: string) 
 type LineRowProps = {
   line: OrderLine
   editor: OrderPanelProps['editor']
-  onOpen: (kind: 'line' | 'lineDiscount') => void
+  onOpen: (kind: LineDialogKind) => void
 }
 
 function LineRow({ line, editor, onOpen }: LineRowProps) {
   const pending = line.status === 'PENDING'
+  const cancelled = line.status === 'CANCELLED'
   return (
     <li className="space-y-1 py-3">
       <div className="flex justify-between gap-3">
-        <span className="font-medium wrap-anywhere">{line.itemName}</span>
-        <Money amount={line.lineTotal} className="font-medium" />
+        <span className={cn('font-medium wrap-anywhere', cancelled && 'text-muted-foreground line-through')}>
+          {line.itemName}
+        </span>
+        <Money
+          amount={line.lineTotal}
+          className={cn('font-medium', cancelled && 'text-muted-foreground line-through')}
+        />
       </div>
       <p className="text-sm text-muted-foreground">
         {!pending && `${line.quantity} × `}
@@ -247,18 +308,21 @@ function LineRow({ line, editor, onOpen }: LineRowProps) {
             />
           </div>
         ) : (
-          <Badge variant="secondary">{line.status === 'SENT' ? 'Sent' : 'Cancelled'}</Badge>
+          <Badge variant={cancelled ? 'outline' : 'secondary'}>{cancelled ? 'Cancelled' : 'Sent'}</Badge>
         )}
         <div className="flex">
           {pending && (
             <IconButton icon={Pencil} label={`Note for ${line.itemName}`} onClick={() => onOpen('line')} />
           )}
-          {line.status !== 'CANCELLED' && (
+          {!cancelled && (
             <IconButton
               icon={Percent}
               label={`Discount on ${line.itemName}`}
               onClick={() => onOpen('lineDiscount')}
             />
+          )}
+          {line.status === 'SENT' && (
+            <IconButton icon={Ban} label={`Cancel ${line.itemName}`} onClick={() => onOpen('cancelLine')} />
           )}
           {pending && (
             <IconButton icon={Trash2} label={`Remove ${line.itemName}`} onClick={() => editor.removeLine(line.id)} />

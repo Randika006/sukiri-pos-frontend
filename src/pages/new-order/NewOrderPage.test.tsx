@@ -14,6 +14,7 @@ import {
   testSettings,
   testUser,
 } from '@/test/server'
+import type { Kot } from '@/types/kot'
 import type { Order } from '@/types/order'
 
 const kottu = testItem()
@@ -37,6 +38,7 @@ function orderServer(saved?: Order) {
     }),
     'GET /items': () => ({ status: 200, data: pageOf([kottu, rice, soldOut, noRecipe]) }),
     'GET /orders/123': () => ({ status: 200, data: order }),
+    'GET /orders/123/kots': () => ({ status: 200, data: [] }),
     'POST /orders': () => reply(testOrder(), 201),
     'POST /orders/123/lines': ({ body }) => {
       const { itemId } = body as { itemId: number }
@@ -241,5 +243,125 @@ describe('New order screen', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Start another order' }))
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument()
     expect(await screen.findByText('Tap an item to add it.')).toBeInTheDocument()
+  })
+
+  const sentOrder = testOrder({ status: 'SENT', tableRef: '5', lines: [testLine({ status: 'SENT' })] })
+
+  function ticket(status: Kot['lastPrint']['status'], error: string | null = null): Kot {
+    return {
+      id: 57,
+      type: 'NEW',
+      createdBy: 'Nimal',
+      createdAt: '2026-12-23T14:12:00Z',
+      lastPrint: { id: 1, status, heading: null, error, content: 'KITCHEN ORDER TICKET\n1 x Chicken Kottu\n' },
+    }
+  }
+
+  it('sends the order to the kitchen, waits for the printer and previews the ticket', async () => {
+    const { handlers, reply } = orderServer(testOrder({ tableRef: '5' }))
+    let tickets: Kot[] = []
+    handlers['GET /orders/123/kots'] = () => ({ status: 200, data: tickets })
+    handlers['POST /orders/123/kots'] = () => {
+      tickets = [ticket('PENDING')]
+      return reply(sentOrder)
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByText('Order 000123 was sent to the kitchen.')).toBeInTheDocument()
+    expect(await screen.findByText('Printing…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reprint ticket 0057' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Send/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Chicken Kottu' })).not.toBeInTheDocument()
+
+    tickets = [ticket('PRINTED')]
+    expect(await screen.findByText('Printed', undefined, { timeout: 3000 })).toBeInTheDocument()
+    await tap('Preview ticket 0057')
+    expect(within(await screen.findByRole('dialog', { name: 'Ticket 0057' })).getByText(/1 x Chicken Kottu/)).toBeInTheDocument()
+  })
+
+  it('names the items that cannot be made when stock is short', async () => {
+    const { handlers } = orderServer(testOrder({ tableRef: '5' }))
+    handlers['POST /orders/123/kots'] = () =>
+      problem(409, 'INSUFFICIENT_STOCK', 'Not enough stock. Chicken: 200 g left, 300 g needed.', {
+        shortages: [{ ingredient: 'Chicken', items: ['Chicken Kottu'] }],
+      })
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chicken: 200 g left, 300 g needed. Needed for: Chicken Kottu.',
+    )
+    // Changing the order may solve it, so the message goes.
+    await tap('One more Chicken Kottu')
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('uses the same key when Send is pressed again after a lost connection', async () => {
+    const { handlers, reply } = orderServer(testOrder({ tableRef: '5' }))
+    const keys: string[] = []
+    handlers['POST /orders/123/kots'] = ({ body }) => {
+      keys.push((body as { requestKey: string }).requestKey)
+      if (keys.length === 1) {
+        throw new AxiosError('Network Error', 'ERR_NETWORK')
+      }
+      return reply(sentOrder)
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    await tap('Send to kitchen')
+    expect(await screen.findByText('Order 000123 was sent to the kitchen.')).toBeInTheDocument()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('says what to do when a ticket was not confirmed', async () => {
+    const { calls, handlers } = orderServer(sentOrder)
+    let tickets = [ticket('FAILED', 'The kitchen printer is out of paper.')]
+    handlers['GET /orders/123/kots'] = () => ({ status: 200, data: tickets })
+    handlers['POST /kots/57/reprint'] = () => {
+      tickets = [ticket('PRINTED')]
+      return { status: 200, data: tickets[0].lastPrint }
+    }
+    openApp('/new-order?order=123')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The kitchen printer is out of paper. Check whether ticket 0057 came out in the kitchen. If not, reprint it.',
+    )
+    await tap('Reprint ticket 0057')
+    expect(await screen.findByText('Printed')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(calls).toContain('POST /kots/57/reprint')
+  })
+
+  it('cancels an item the kitchen has, with a reason and approval', async () => {
+    const { handlers, reply } = orderServer(sentOrder)
+    const sent: unknown[] = []
+    handlers['POST /orders/123/lines/1/cancel'] = ({ body }) => {
+      sent.push(body)
+      return (body as { approval?: unknown }).approval
+        ? reply({ ...sentOrder, lines: [testLine({ status: 'CANCELLED' })] })
+        : problem(403, 'APPROVAL_REQUIRED', 'The kitchen already has this, so an admin must approve cancelling it.')
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Cancel Chicken Kottu')
+    expect(screen.getByText(/stock is not put back/)).toBeInTheDocument()
+    await tap('Cancel the item')
+    expect(await screen.findByText('Enter the reason.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Reason'), 'Changed their mind')
+    await tap('Cancel the item')
+    const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
+    await userEvent.type(approval.getByLabelText('Admin username'), 'kamala')
+    await userEvent.type(approval.getByLabelText('Admin password'), 'secret')
+    await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
+
+    expect(await screen.findByText('Cancelled')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel Chicken Kottu' })).not.toBeInTheDocument()
+    expect(sent.at(-1)).toEqual({
+      reason: 'Changed their mind',
+      approval: { username: 'kamala', password: 'secret' },
+    })
   })
 })

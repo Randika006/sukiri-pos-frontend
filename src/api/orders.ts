@@ -58,4 +58,12 @@ export const removeOrderLine = (id: number, lineId: number, approval?: Approval)
 export const discountOrder = (id: number, lineId: number | undefined, discount: DiscountChange & { approval?: Approval }) =>
   change(apiClient.put(lineId === undefined ? `/orders/${id}/discount` : `/orders/${id}/lines/${lineId}/discount`, discount))
 
-export const cancelOrder = (id: number, reason: string) => change(apiClient.post(`/orders/${id}/cancel`, { reason }))
+export const cancelOrder = (id: number, reason: string, approval?: Approval) =>
+  change(apiClient.post(`/orders/${id}/cancel`, { reason, approval }))
+
+export const cancelOrderLine = (id: number, lineId: number, reason: string, approval?: Approval) =>
+  change(apiClient.post(`/orders/${id}/lines/${lineId}/cancel`, { reason, approval }))
+
+/** @param requestKey Sending the same key again never prints or deducts stock twice. */
+export const sendOrder = (id: number, requestKey: string) =>
+  change(apiClient.post(`/orders/${id}/kots`, { requestKey }))
