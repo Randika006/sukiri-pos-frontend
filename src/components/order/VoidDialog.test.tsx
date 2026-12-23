@@ -172,4 +172,15 @@ describe('Voiding a paid order', () => {
     expect(await screen.findByText('Give back in cash')).toHaveTextContent('Rs. 1,770.00')
     expect(new Set(sent.map(({ requestKey }) => requestKey)).size).toBe(1)
   })
+
+  it('asks for an open shift before an admin has to approve', async () => {
+    const { handlers, sent } = voidServer()
+    handlers['GET /shifts/current'] = () => ({ status: 204, data: '' })
+    openApp('/new-order?order=123')
+
+    await tap('Void order')
+    expect(await screen.findByText(/Open a shift before you void an order/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to Shift' })).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+  })
 })
