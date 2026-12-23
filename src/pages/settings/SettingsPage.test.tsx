@@ -23,11 +23,12 @@ const save = () => userEvent.click(screen.getByRole('button', { name: 'Save sett
 describe('Settings screen', () => {
   it('shows that it is loading, then the current settings', async () => {
     const { handlers } = settingsServer()
+    // Made before the request, so that it can be answered at any moment
     let answer = () => {}
-    handlers['GET /settings'] = () =>
-      new Promise((resolve) => {
-        answer = () => resolve({ status: 200, data: testSettings() })
-      })
+    const answered = new Promise<{ status: number; data: unknown }>((resolve) => {
+      answer = () => resolve({ status: 200, data: testSettings() })
+    })
+    handlers['GET /settings'] = () => answered
     openApp('/settings')
 
     expect(await screen.findByText('Loading settings…')).toBeInTheDocument()
