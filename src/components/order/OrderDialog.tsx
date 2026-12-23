@@ -18,7 +18,7 @@ import type { Payment } from '@/types/bill'
 
 /** Shows one order. The only change it offers is a void. */
 export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
-  const { data: order, isError, error, refetch } = useOrder(orderId)
+  const { data: order, isLoadingError, error, refetch } = useOrder(orderId)
   const [voiding, setVoiding] = useState<Payment>()
   const payment = useBill(orderId).data?.payment
 
@@ -34,7 +34,7 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
       }
       onClose={onClose}
     >
-      {isError ? (
+      {isLoadingError ? (
         <LoadError error={error} onRetry={() => refetch()} />
       ) : !order ? (
         <ListLoading label="Loading the order…" rows={3} />

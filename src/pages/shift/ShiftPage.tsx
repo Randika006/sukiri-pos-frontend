@@ -25,7 +25,7 @@ export function ShiftPage() {
   return (
     <section className="max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold">Shift</h1>
-      {current.isError ? (
+      {current.isLoadingError ? (
         <LoadError error={current.error} onRetry={() => current.refetch()} />
       ) : current.isPending ? (
         <ListLoading label="Loading your shift…" rows={3} />
