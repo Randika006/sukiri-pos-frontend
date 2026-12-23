@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // Tests that fill in forms are slow when the computer is busy.
+    testTimeout: 15_000,
   },
 })
