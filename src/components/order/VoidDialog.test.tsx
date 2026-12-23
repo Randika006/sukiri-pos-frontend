@@ -157,7 +157,7 @@ describe('Voiding a paid order', () => {
     await tap('Void the order')
     await approve()
     const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
-    expect(await approval.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    expect(await approval.findByRole('alert')).toHaveTextContent('may or may not have been saved')
     // A refusal of the second try says nothing about the first.
     await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
     expect(await approval.findByText('Not approved.')).toBeInTheDocument()

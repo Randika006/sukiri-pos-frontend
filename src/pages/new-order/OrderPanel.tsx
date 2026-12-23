@@ -130,7 +130,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         </div>
 
         {!order || order.lines.length === 0 ? (
-          <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
+          editor.adding.length === 0 && <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
         ) : (
           <ul aria-label="Items in the order" className="divide-y border-y">
             {order.lines.map((line) => (
@@ -143,7 +143,8 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
             ))}
           </ul>
         )}
-        {!order && <OpenOrders />}
+        {editor.adding.length > 0 && <Adding names={editor.adding} />}
+        {!order && editor.adding.length === 0 && <OpenOrders />}
         {order && (
           <>
             <BillSection orderId={order.id} />
@@ -210,7 +211,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         />
       )}
       {dialog?.kind === 'line' && chosenLine && (
-        <LineDialog line={chosenLine} onSave={(changes) => editor.saveLine(chosenLine.id, changes)} onClose={close} />
+        <LineDialog line={chosenLine} onSave={(changes, before) => editor.saveLine(chosenLine.id, changes, before)} onClose={close} />
       )}
       {dialog?.kind === 'payment' && order && <PaymentDialog order={order} onClose={close} />}
       {dialog?.kind === 'cancelLine' && chosenLine && (
@@ -279,6 +280,20 @@ function useScrollToChange(order: Order | undefined) {
   }, [order])
 
   return scroller
+}
+
+/** Shown only when saving takes a moment, so that nobody taps again. The taps are already counted. */
+function Adding({ names }: { names: string[] }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 400)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <p role="status" className="min-h-5 text-sm text-muted-foreground">
+      {slow && `Adding ${[...new Set(names)].map((name) => `${names.filter((n) => n === name).length} × ${name}`).join(', ')}…`}
+    </p>
+  )
 }
 
 function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void }) {
