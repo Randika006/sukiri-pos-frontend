@@ -64,6 +64,16 @@ export async function setItemAvailable(id: number, available: boolean): Promise<
   return (await apiClient.patch<Item>(`/items/${id}/availability`, { available })).data
 }
 
+export async function replacePhoto(id: number, photo: Blob): Promise<Item> {
+  const form = new FormData()
+  form.append('image', photo, 'photo.jpg')
+  return (await apiClient.put<Item>(`/items/${id}/image`, form)).data
+}
+
+export async function removePhoto(id: number): Promise<Item> {
+  return (await apiClient.delete<Item>(`/items/${id}/image`)).data
+}
+
 export async function getRecipe(itemId: number): Promise<Recipe> {
   return (await apiClient.get<Recipe>(`/items/${itemId}/recipe`)).data
 }

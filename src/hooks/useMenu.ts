@@ -53,6 +53,14 @@ export function useSetItemAvailable() {
   return useSave(({ id, available }: { id: number; available: boolean }) => api.setItemAvailable(id, available), itemsKey)
 }
 
+export function useReplacePhoto(itemId: number) {
+  return useSave((photo: Blob) => api.replacePhoto(itemId, photo), itemsKey)
+}
+
+export function useRemovePhoto(itemId: number) {
+  return useSave(() => api.removePhoto(itemId), itemsKey)
+}
+
 export function useReplaceRecipe(itemId: number) {
   return useSave((recipe: api.RecipeChanges) => api.replaceRecipe(itemId, recipe), itemsKey)
 }

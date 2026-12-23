@@ -23,7 +23,7 @@ export function fakeServer(handlers: Record<string, Handler>) {
       throw new Error(`No fake answer for ${key}`)
     }
     const { status, data } = await handler({
-      body: config.data ? JSON.parse(config.data) : undefined,
+      body: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
       params: config.params ?? {},
       token: config.headers.get('Authorization')?.toString().replace('Bearer ', ''),
     })
@@ -114,6 +114,7 @@ export function testItem(changes: Partial<Item> = {}): Item {
     available: true,
     active: true,
     hasRecipe: true,
+    imageId: null,
     version: 0,
     ...changes,
   }
