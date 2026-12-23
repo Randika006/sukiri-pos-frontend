@@ -5,12 +5,15 @@ import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { UsersPage } from '@/pages/users/UsersPage'
 import { screens } from './navigation'
 import { RequireLogin } from './RequireLogin'
 import { RequireRole } from './RequireRole'
 
 /** Screens that are built. The others show a placeholder. */
-const pages: Record<string, React.ReactNode> = {}
+const pages: Record<string, React.ReactNode> = {
+  '/users': <UsersPage />,
+}
 
 export const routes: RouteObject[] = [
   {
