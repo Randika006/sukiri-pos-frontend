@@ -7,11 +7,21 @@ import { VoidDialog } from '@/components/order/VoidDialog'
 import { VoidOrder } from '@/components/order/VoidOrder'
 import { useBill } from '@/hooks/useBills'
 import { formatOrderNumber } from '@/lib/order'
+import { wasPaidHere } from '@/lib/paid-here'
 import { isZero } from '@/lib/quantity'
 import type { Order } from '@/types/order'
 
 /** What the cashier needs right after a payment or a void: the cash to hand over, and whether the bill printed */
-export function PaidOrder({ order, next }: { order: Order; next: ReactNode }) {
+type PaidOrderProps = {
+  order: Order
+  next: ReactNode
+  /** It was still open on this screen a moment ago */
+  wasOpen: boolean
+}
+
+export function PaidOrder({ order, next, wasOpen }: PaidOrderProps) {
+  const paidHere = wasPaidHere(order.id)
+  const elsewhere = wasOpen && !paidHere
   const bill = useBill(order.id).data
   const [voiding, setVoiding] = useState(false)
   const voided = order.status === 'VOIDED'
@@ -31,7 +41,13 @@ export function PaidOrder({ order, next }: { order: Order; next: ReactNode }) {
       </div>
       {change && !isZero(change) && (
         <p className="flex items-baseline justify-between gap-4 rounded-xl bg-primary/10 p-4 text-lg font-semibold">
-          Change to give <Money amount={change} className="text-3xl" />
+          {paidHere ? 'Change to give' : 'Change already given'} <Money amount={change} className="text-3xl" />
+        </p>
+      )}
+      {elsewhere && !voided && bill?.payment && (
+        <p role="status" className="rounded-xl bg-warning p-4 text-warning-foreground">
+          This order was just paid on another till, by {bill.payment.receivedBy}. Do not take another payment or give change
+          again.
         </p>
       )}
       {bill?.refund && (

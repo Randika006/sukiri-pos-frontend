@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { NewPayment } from '@/api/bills'
+import { markPaidHere } from '@/lib/paid-here'
 import { openApp } from '@/test/openApp'
 import { fakeServer, pageOf, problem, session, testItem, testLine, testOrder, testSettings, testUser } from '@/test/server'
 import type { Bill } from '@/types/bill'
@@ -61,12 +62,17 @@ function billingServer(shift: object | null = { id: 3, status: 'OPEN', overdue: 
 
 const tap = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }))
 
+// Remembered for the whole tab
+beforeEach(() => markPaidHere(123, false))
+
 describe('Bill and payment', () => {
   it('prints the bill before payment', async () => {
-    billingServer()
+    const { calls } = billingServer()
     openApp('/new-order?order=123')
 
-    await tap('Print bill')
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Print bill' }))
+    expect(await screen.findByText('The bill was sent to the printer.')).toBeInTheDocument()
+    expect(calls.filter((call) => call.endsWith('/bill/print'))).toHaveLength(1)
     expect(await screen.findByText('Bill 000118')).toBeInTheDocument()
     await tap('Preview bill 000118')
     expect(within(await screen.findByRole('dialog')).getByText('UNPAID')).toBeInTheDocument()
@@ -212,5 +218,18 @@ describe('Bill and payment', () => {
 
     expect(await screen.findByRole('button', { name: 'Send 1 more to kitchen' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
+  })
+
+  it('says so when another till took the payment', async () => {
+    const { handlers } = billingServer()
+    openApp('/new-order?order=123')
+    await screen.findByRole('button', { name: 'Take payment' })
+    // On another till
+    void handlers['POST /orders/123/payment']({ body: { method: 'CASH' }, params: {} })
+    fireEvent(window, new Event('visibilitychange'))
+
+    expect(await screen.findByText(/just paid on another till, by Nimal/)).toBeInTheDocument()
+    expect(screen.getByText('Change already given')).toBeInTheDocument()
+    expect(screen.queryByText('Change to give')).not.toBeInTheDocument()
   })
 })

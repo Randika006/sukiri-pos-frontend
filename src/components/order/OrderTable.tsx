@@ -16,7 +16,7 @@ type OrderTableProps = {
 
 export function OrderTable({ orders, showCustomer = false, action }: OrderTableProps) {
   return (
-    <Table className="fold-rows">
+    <Table className="fold-rows fold-early">
       <TableHeader>
         <TableRow>
           <TableHead>Order</TableHead>

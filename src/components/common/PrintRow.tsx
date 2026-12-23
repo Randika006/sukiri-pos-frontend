@@ -6,6 +6,7 @@ import { AppDialog } from '@/components/common/AppDialog'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { IconButton } from '@/components/common/IconButton'
 import { PrintedText } from '@/components/common/PrintedText'
+import { useOnePress } from '@/hooks/useOnePress'
 import { isPrinting, type PrintJob } from '@/types/print'
 
 type PrintRowProps = {
@@ -21,20 +22,19 @@ type PrintRowProps = {
 /** One printed document: whether it came out, a preview, and a reprint */
 export function PrintRow({ title, name, place, job, onReprint }: PrintRowProps) {
   const [previewing, setPreviewing] = useState(false)
-  const [sending, setSending] = useState(false)
+  const { busy, once } = useOnePress()
   const printing = isPrinting(job)
   const failed = job.status === 'FAILED'
 
-  async function reprint() {
-    setSending(true)
-    try {
-      await onReprint()
-    } catch (error) {
-      toast.error(`The ${name} was not sent to the printer. ${toApiError(error).message}`)
-    } finally {
-      setSending(false)
-    }
-  }
+  const reprint = () =>
+    once(async () => {
+      try {
+        await onReprint()
+        toast.success(`The ${name} was sent to the printer again.`)
+      } catch (error) {
+        toast.error(`The ${name} was not sent to the printer. ${toApiError(error).message}`)
+      }
+    })
 
   return (
     <div className="space-y-2">
@@ -47,7 +47,7 @@ export function PrintRow({ title, name, place, job, onReprint }: PrintRowProps) 
         </div>
         <div className="flex shrink-0">
           <IconButton icon={Eye} label={`Preview ${name}`} onClick={() => setPreviewing(true)} />
-          <IconButton icon={Printer} label={`Reprint ${name}`} disabled={printing || sending} onClick={reprint} />
+          <IconButton icon={Printer} label={`Reprint ${name}`} disabled={printing || busy} onClick={reprint} />
         </div>
       </div>
       {failed && (
