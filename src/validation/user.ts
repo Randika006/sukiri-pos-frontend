@@ -1,4 +1,5 @@
 import * as yup from 'yup'
+import { printable } from './text'
 
 const newPassword = yup
   .string()
@@ -6,7 +7,8 @@ const newPassword = yup
   .min(8, 'Use at least 8 characters.')
   .max(72, 'Use at most 72 characters.')
 
-const fullName = yup.string().trim().required('Enter the name.').max(100, 'Use at most 100 characters.')
+/** Printed on tickets and bills */
+const fullName = printable(100).required('Enter the name.')
 
 export const loginSchema = yup.object({
   username: yup.string().trim().required('Enter your username.'),
