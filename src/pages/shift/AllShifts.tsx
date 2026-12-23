@@ -21,7 +21,7 @@ export function AllShifts({ onChoose }: { onChoose: (shiftId: number) => void })
       {shifts.data?.content.length === 0 && <p className="text-muted-foreground">No shifts yet.</p>}
       {shifts.data && shifts.data.content.length > 0 && (
         <>
-          <Table>
+          <Table className="fold-rows">
             <TableHeader>
               <TableRow>
                 <TableHead>Cashier</TableHead>
@@ -37,16 +37,16 @@ export function AllShifts({ onChoose }: { onChoose: (shiftId: number) => void })
               {shifts.data.content.map(({ id, userName, status, overdue, openedAt, closedAt, difference }) => (
                 <TableRow key={id}>
                   <TableCell className="py-3 font-medium">{userName}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Opened">
                     <div className="flex flex-wrap items-center gap-2">
                       {formatDateTime(openedAt)}
                       {overdue && <Badge variant="critical">From an earlier day</Badge>}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Closed">
                     {closedAt ? formatDateTime(closedAt) : <Badge variant="warning">Still open</Badge>}
                   </TableCell>
-                  <TableCell>{difference && describeDifference(difference)}</TableCell>
+                  <TableCell data-label="Difference">{difference && describeDifference(difference)}</TableCell>
                   <TableCell className="text-right">
                     <Button
                       variant="outline"

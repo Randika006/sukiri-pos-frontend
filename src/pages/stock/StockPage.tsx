@@ -82,7 +82,7 @@ export function StockPage() {
         </EmptyState>
       )}
       {shown.length > 0 && (
-        <Table>
+        <Table className="fold-rows">
           <TableHeader>
             <TableRow>
               <TableHead>Ingredient</TableHead>
@@ -202,11 +202,11 @@ function IngredientRow({ ingredient, onOpen }: IngredientRowProps) {
           <StockBadge ingredient={ingredient} />
         </div>
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell data-label="In stock" className="text-right tabular-nums">
         <span className="font-medium">{formatQuantity(quantity, unit)}</span>
         <p className="text-muted-foreground">Low at {formatQuantity(lowStockLevel, unit)}</p>
       </TableCell>
-      <TableCell className="text-right tabular-nums">
+      <TableCell data-label="Average cost" className="text-right tabular-nums">
         {isZero(averageUnitCost) ? (
           'Not known yet'
         ) : (

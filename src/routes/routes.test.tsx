@@ -27,6 +27,18 @@ describe('app shell', () => {
     expect(screen.getByRole('link', { name: 'New order' })).not.toHaveAttribute('aria-current')
   })
 
+  it('opens the screens behind a button on a phone, until one is chosen', async () => {
+    fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
+    openApp('/new-order')
+
+    const button = await screen.findByRole('button', { name: 'Screens' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('link', { name: 'Stock' }))
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('offers a way back from an unknown address', async () => {
     fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
     openApp('/nowhere')
@@ -137,6 +149,13 @@ describe('login', () => {
     handlers['POST /auth/logout'] = () => ({ status: 204 })
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument())
+
+    // The next user does not land on the page of this one.
+    handlers['POST /auth/login'] = () => session(testUser())
+    await userEvent.type(screen.getByLabelText('Username'), 'admin')
+    await userEvent.type(screen.getByLabelText('Password'), 'right-one')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument()
   })
 
   it('starts again as the user who logged in in another tab', async () => {
