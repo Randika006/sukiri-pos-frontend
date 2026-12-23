@@ -2,6 +2,7 @@ import { CircleCheck, CircleX } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Money } from '@/components/common/Money'
 import { BillSection } from '@/components/order/BillSection'
+import { TaxInvoiceSection } from '@/components/order/TaxInvoiceSection'
 import { VoidDialog } from '@/components/order/VoidDialog'
 import { VoidOrder } from '@/components/order/VoidOrder'
 import { useBill } from '@/hooks/useBills'
@@ -40,6 +41,7 @@ export function PaidOrder({ order, next }: { order: Order; next: ReactNode }) {
         </p>
       )}
       <BillSection orderId={order.id} />
+      <TaxInvoiceSection order={order} />
       <div className="flex flex-wrap items-center gap-2">
         {next}
         <VoidOrder order={order} onVoid={() => setVoiding(true)} />

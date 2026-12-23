@@ -15,6 +15,10 @@ export async function searchCustomers(params: CustomerSearch): Promise<PageOf<Cu
   return (await apiClient.get<PageOf<Customer>>('/customers', { params })).data
 }
 
+export async function getCustomer(id: number): Promise<Customer> {
+  return (await apiClient.get<Customer>(`/customers/${id}`)).data
+}
+
 export async function createCustomer(customer: CustomerDetails): Promise<Customer> {
   return (await apiClient.post<Customer>('/customers', customer)).data
 }

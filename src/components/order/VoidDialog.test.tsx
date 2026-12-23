@@ -4,7 +4,7 @@ import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
 import type { OrderVoid } from '@/api/bills'
 import { openApp } from '@/test/openApp'
-import { fakeServer, pageOf, problem, session, testLine, testOrder, testUser } from '@/test/server'
+import { fakeServer, pageOf, problem, session, testLine, testOrder, testSettings, testUser } from '@/test/server'
 import type { Bill, PaymentMethod } from '@/types/bill'
 import type { Order } from '@/types/order'
 
@@ -32,6 +32,8 @@ function voidServer({ paidAt = new Date().toISOString(), method = 'CASH' as Paym
     'GET /orders': () => ({ status: 200, data: pageOf([{ ...order, customerName: null, overdue: false }]) }),
     'GET /orders/123': () => ({ status: 200, data: order }),
     'GET /orders/123/kots': () => ({ status: 200, data: [] }),
+    'GET /orders/123/tax-invoice': () => ({ status: 204, data: '' }),
+    'GET /settings': () => ({ status: 200, data: testSettings() }),
     'GET /orders/123/bill': () => ({ status: 200, data: bill }),
     'POST /orders/123/void': ({ body }) => {
       const request = body as OrderVoid
