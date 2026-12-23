@@ -1,4 +1,5 @@
 import { Printer } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
@@ -13,17 +14,18 @@ import { useDayEnd, usePrintDayEnd } from '@/hooks/useReports'
 import { describeDifference } from '@/lib/cash'
 import { addDays, formatDateTime, formatDay, today } from '@/lib/date'
 import { negative } from '@/lib/money'
+import { cn } from '@/lib/utils'
 import type { ShiftSummary } from '@/types/shift'
 
-type DayEndViewProps = { date: string; onDateChange: (date: string) => void }
-
 /** The Z report of one business day, printed on the bill printer */
-export function DayEndView({ date, onDateChange }: DayEndViewProps) {
-  const { data, isPending, isError, error, refetch } = useDayEnd(date)
+export function DayEndView() {
+  // Always starts at today, so that the report of an old day is not printed by mistake.
+  const [date, setDate] = useState(() => today())
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useDayEnd(date)
   const { print, job } = usePrintDayEnd(date)
 
   function send() {
-    print.mutate(undefined, {
+    print.mutate(date, {
       onError: (failure) => toast.error(`The Z report was not sent to the printer. ${toApiError(failure).message}`),
     })
   }
@@ -33,13 +35,13 @@ export function DayEndView({ date, onDateChange }: DayEndViewProps) {
       <div className="flex flex-wrap items-center gap-3">
         <DayPicker
           date={date}
-          onChange={onDateChange}
+          onChange={setDate}
           step="day"
           previous={addDays(date, -1)}
           next={date < today() ? addDays(date, 1) : undefined}
         />
         {!job && (
-          <Button className="sm:ml-auto" disabled={!data || isError || print.isPending} onClick={send}>
+          <Button className="sm:ml-auto" disabled={!data || isError || isPlaceholderData || print.isPending} onClick={send}>
             <Printer aria-hidden="true" />
             {print.isPending ? 'Sending…' : 'Print Z report'}
           </Button>
@@ -52,14 +54,17 @@ export function DayEndView({ date, onDateChange }: DayEndViewProps) {
             name="Z report"
             place="at the bill printer"
             job={job}
-            onReprint={() => print.mutateAsync()}
+            onReprint={() => print.mutateAsync(date)}
           />
         </div>
       )}
       {isPending && <ListLoading label="Loading the day…" />}
       {isError && <LoadError error={error} onRetry={() => refetch()} />}
       {data && !isError && (
-        <div className="space-y-4">
+        <div
+          aria-busy={isPlaceholderData}
+          className={cn('space-y-4 transition-opacity', isPlaceholderData && 'opacity-60')}
+        >
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">{formatDay(data.report.from)}</h2>
             {data.report.toDate && <Badge variant="warning">To date</Badge>}
@@ -104,7 +109,7 @@ function Shifts({ shifts }: { shifts: ShiftSummary[] }) {
       {shifts.length === 0 ? (
         <p className="text-muted-foreground">No shifts were opened on this day.</p>
       ) : (
-        <Table>
+        <Table className="fold-rows">
           <TableHeader>
             <TableRow>
               <TableHead>Cashier</TableHead>
@@ -117,9 +122,9 @@ function Shifts({ shifts }: { shifts: ShiftSummary[] }) {
             {shifts.map(({ id, userName, openedAt, closedAt, difference }) => (
               <TableRow key={id}>
                 <TableCell className="py-3 font-medium">{userName}</TableCell>
-                <TableCell>{formatDateTime(openedAt)}</TableCell>
-                <TableCell>{closedAt ? formatDateTime(closedAt) : <Badge variant="warning">Still open</Badge>}</TableCell>
-                <TableCell>{difference && describeDifference(difference)}</TableCell>
+                <TableCell data-label="Opened">{formatDateTime(openedAt)}</TableCell>
+                <TableCell data-label="Closed">{closedAt ? formatDateTime(closedAt) : <Badge variant="warning">Still open</Badge>}</TableCell>
+                <TableCell data-label="Difference">{difference && describeDifference(difference)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

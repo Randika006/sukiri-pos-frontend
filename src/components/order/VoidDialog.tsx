@@ -35,6 +35,8 @@ export function VoidDialog({ orderId, payment, onClose }: VoidDialogProps) {
           validationSchema={cancelSchema}
           submitLabel={unsure ? 'Try again' : 'Void the order'}
           pendingLabel="Voiding…"
+          cancelLabel="Keep order"
+          destructive
           locked={unsure}
           onCancel={onClose}
           onSubmit={async ({ reason }) => {

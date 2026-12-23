@@ -146,6 +146,7 @@ describe('Revenue report', () => {
 
   it('prints, and exports to CSV', async () => {
     const { handlers } = reportServer()
+    handlers['GET /settings'] = () => ({ status: 200, data: testSettings({ businessName: 'Lake View' }) })
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     let saved: Blob | undefined
     URL.createObjectURL = (blob) => {
@@ -158,6 +159,7 @@ describe('Revenue report', () => {
     openApp('/reports')
 
     await screen.findByRole('heading', { name: /23 Dec 2026/ })
+    expect(await screen.findByText('Lake View revenue report:')).toBeInTheDocument()
     await tap('Print')
     expect(print).toHaveBeenCalledOnce()
     await tap('Export CSV')
@@ -187,6 +189,28 @@ describe('Day-end report', () => {
     expect(await screen.findByText('Printed')).toBeInTheDocument()
     await tap('Preview Z report')
     expect(await screen.findByText(/DAY-END \(Z\) REPORT/)).toBeInTheDocument()
+  })
+
+  it('starts at today, whatever day was chosen elsewhere, and keeps the keyboard where it is', async () => {
+    const { handlers } = reportServer()
+    const asked: unknown[] = []
+    const working = handlers['GET /reports/day-end']
+    handlers['GET /reports/day-end'] = (request) => {
+      asked.push(request.params.date)
+      return working(request)
+    }
+    openApp('/reports')
+    await tap('Previous day')
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-12-22')
+    await userEvent.click(screen.getByRole('tab', { name: 'Day end' }))
+
+    expect(await screen.findByRole('button', { name: 'Today' })).toBeDisabled()
+    expect(screen.getByLabelText('Date')).toHaveValue(today())
+    await tap('Previous day')
+    expect(screen.getByRole('button', { name: 'Previous day' })).toHaveFocus()
+    await waitFor(() => expect(asked).toHaveLength(2))
+    await tap('Today')
+    expect(screen.getByLabelText('Date')).toHaveValue(today())
   })
 })
 

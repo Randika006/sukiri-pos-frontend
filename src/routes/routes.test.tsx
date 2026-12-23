@@ -27,6 +27,18 @@ describe('app shell', () => {
     expect(screen.getByRole('link', { name: 'New order' })).not.toHaveAttribute('aria-current')
   })
 
+  it('opens the screens behind a button on a phone, until one is chosen', async () => {
+    fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
+    openApp('/new-order')
+
+    const button = await screen.findByRole('button', { name: 'Screens' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('link', { name: 'Stock' }))
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('offers a way back from an unknown address', async () => {
     fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
     openApp('/nowhere')
@@ -137,5 +149,40 @@ describe('login', () => {
     handlers['POST /auth/logout'] = () => ({ status: 204 })
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument())
+
+    // The next user does not land on the page of this one.
+    handlers['POST /auth/login'] = () => session(testUser())
+    await userEvent.type(screen.getByLabelText('Username'), 'admin')
+    await userEvent.type(screen.getByLabelText('Password'), 'right-one')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument()
+  })
+
+  it('starts again as the user who logged in in another tab', async () => {
+    let current = testUser({ fullName: 'Kamala' })
+    let ended = false
+    const customers = () =>
+      ended ? notLoggedIn : { status: 200, data: pageOf([{ id: 7, name: `Seen by ${current.fullName}`, phone: '+94771234567', email: null, address: null, tin: null, notes: null, active: true, version: 0 }]) }
+    fakeServer({
+      'POST /auth/refresh': () => {
+        ended = false
+        return session(current, `token of ${current.fullName}`)
+      },
+      'GET /customers': customers,
+    })
+    openApp('/customers')
+    expect(await screen.findByText('Seen by Kamala')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), 'x')
+
+    current = cashier
+    ended = true
+    await userEvent.type(screen.getByRole('searchbox'), 'y')
+
+    expect(await screen.findByText('Seen by Nimal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Your account' })).toHaveTextContent('Nimal')
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.queryByText('Seen by Kamala')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Nimal logged in in another tab/)).toBeInTheDocument()
   })
 })

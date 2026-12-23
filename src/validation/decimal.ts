@@ -7,9 +7,9 @@ function decimal(wholeDigits: number, decimals: number, hint: string) {
   return yup.string().trim().matches(pattern, { message: hint, excludeEmptyString: true })
 }
 
-export const money = () => decimal(10, 2, 'Enter an amount in rupees without commas, such as 1200 or 1200.50.')
+export const money = () => decimal(10, 2, 'Enter an amount in rupees such as 1200 or 1200.50, without commas or a minus sign.')
 
-export const quantity = () => decimal(11, 3, 'Enter a number without commas, such as 1500 or 0.5.')
+export const quantity = () => decimal(11, 3, 'Enter a number such as 1500 or 0.5, without commas or a minus sign.')
 
 export const percent = () => {
   const hint = 'Enter a percentage from 0 to 100, with up to 2 decimals.'

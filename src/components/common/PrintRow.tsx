@@ -5,6 +5,7 @@ import { toApiError } from '@/api/errors'
 import { AppDialog } from '@/components/common/AppDialog'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { IconButton } from '@/components/common/IconButton'
+import { PrintedText } from '@/components/common/PrintedText'
 import { isPrinting, type PrintJob } from '@/types/print'
 
 type PrintRowProps = {
@@ -61,9 +62,7 @@ export function PrintRow({ title, name, place, job, onReprint }: PrintRowProps) 
           onClose={() => setPreviewing(false)}
           className="sm:max-w-lg"
         >
-          <pre className="overflow-x-auto rounded-lg border bg-white p-4 font-mono text-xs leading-relaxed text-black">
-            {job.content}
-          </pre>
+          <PrintedText>{job.content}</PrintedText>
         </AppDialog>
       )}
     </div>

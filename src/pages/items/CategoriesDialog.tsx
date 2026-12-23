@@ -9,6 +9,7 @@ import { FormField } from '@/components/common/FormField'
 import { IconButton } from '@/components/common/IconButton'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { Button } from '@/components/ui/button'
+import { useDialogBusy } from '@/context/dialog-busy'
 import { useCategories, useCreateCategory, useReorderCategories, useUpdateCategory } from '@/hooks/useMenu'
 import { showFormError } from '@/lib/form-errors'
 import type { Category } from '@/types/menu'
@@ -43,6 +44,7 @@ function CategoryList({ categories }: { categories: Category[] }) {
   const active = categories.filter((category) => category.active)
   const removed = categories.filter((category) => !category.active)
   const busy = updateCategory.isPending || reorder.isPending
+  useDialogBusy(busy || createCategory.isPending)
 
   function setActive(category: Category, wanted: boolean) {
     updateCategory.mutate(

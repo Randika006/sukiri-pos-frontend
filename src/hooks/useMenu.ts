@@ -5,6 +5,8 @@ import { useSave } from './useSave'
 
 const categoriesKey = ['categories']
 const itemsKey = ['items']
+/** What can be ordered. It also changes when stock is used. */
+export const menuKey = [...itemsKey, 'menu']
 export const recipesKey = ['recipes']
 
 export function useCategories() {
@@ -14,7 +16,9 @@ export function useCategories() {
 /** What can be ordered: active categories that have items, and their items */
 export function useMenu() {
   return useQuery({
-    queryKey: [...itemsKey, 'menu'],
+    queryKey: menuKey,
+    // Another till may have sold the last portion.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const [categories, items] = await Promise.all([api.listCategories(false), api.listMenuItems()])
       return { categories: categories.filter(({ id }) => items.some((item) => item.categoryId === id)), items }

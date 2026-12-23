@@ -16,6 +16,15 @@ export function useBill(orderId: number) {
   })
 }
 
+/** Asked for afresh each time it is opened */
+export function useBillPreview(orderId: number) {
+  return useQuery({
+    queryKey: [...billsKey, orderId, 'preview'],
+    queryFn: () => api.previewBill(orderId),
+    gcTime: 0,
+  })
+}
+
 export function usePrintBill(orderId: number) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -34,8 +43,11 @@ function useMoneyChange<Input>(orderId: number, change: (input: Input) => Promis
       storeOrder(queryClient, order)
       void queryClient.invalidateQueries({ queryKey: shiftsKey })
     },
-    // Another till may have changed or paid it.
-    onError: () => reloadOrder(queryClient, orderId),
+    // Another till may have changed or paid it, or the answer was lost.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: shiftsKey })
+      return reloadOrder(queryClient, orderId)
+    },
   })
 }
 

@@ -129,7 +129,7 @@ export function ItemsPage() {
           aria-busy={items.isPlaceholderData}
           className={cn('space-y-4 transition-opacity', items.isPlaceholderData && 'opacity-60')}
         >
-          <Table>
+          <Table className="fold-rows">
             <TableHeader>
               <TableRow>
                 <TableHead>Item</TableHead>
@@ -235,16 +235,17 @@ function ItemRow({ item, onOpen }: ItemRowProps) {
                 </Badge>
               )}
               {item.active && !item.available && <Badge variant="secondary">Sold out</Badge>}
+              {item.active && item.available && !item.inStock && <Badge variant="warning">Out of stock</Badge>}
             </div>
             <p className="text-muted-foreground">{item.categoryName}</p>
             {item.description && <p className="line-clamp-2 max-w-prose text-muted-foreground">{item.description}</p>}
           </div>
         </div>
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell data-label="Price" className="text-right">
         <Money amount={item.price} />
       </TableCell>
-      <TableCell>
+      <TableCell data-label="On sale">
         {item.active && (
           <Switch
             aria-label={`${item.name} on sale`}

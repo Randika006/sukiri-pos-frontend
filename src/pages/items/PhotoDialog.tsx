@@ -18,7 +18,8 @@ export function PhotoDialog({ item, onClose }: { item: Item; onClose: () => void
   const [error, setError] = useState<string>()
   const replace = useReplacePhoto(item.id)
   const remove = useRemovePhoto(item.id)
-  const busy = opening || replace.isPending || remove.isPending
+  const saving = replace.isPending || remove.isPending
+  const busy = opening || saving
   const shown = chosen?.preview ?? (item.imageId && photoUrl(item.imageId))
 
   useEffect(() => () => {
@@ -63,6 +64,7 @@ export function PhotoDialog({ item, onClose }: { item: Item; onClose: () => void
       title={`Photo of ${item.name}`}
       description="Cashiers see it on the order screen. It is optional."
       onClose={onClose}
+      busy={saving}
     >
       {shown ? (
         <img
@@ -94,7 +96,7 @@ export function PhotoDialog({ item, onClose }: { item: Item; onClose: () => void
       </div>
       <ErrorMessage>{error}</ErrorMessage>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
         <Button

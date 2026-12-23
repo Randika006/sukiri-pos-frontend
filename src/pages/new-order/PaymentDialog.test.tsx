@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
@@ -72,6 +72,16 @@ describe('Bill and payment', () => {
     expect(within(await screen.findByRole('dialog')).getByText('UNPAID')).toBeInTheDocument()
   })
 
+  it('previews the bill without printing it', async () => {
+    const { calls, handlers } = billingServer()
+    handlers['GET /orders/123/bill/preview'] = () => ({ status: 200, data: { content: 'Bill: (not printed yet)\n' } })
+    openApp('/new-order?order=123')
+
+    await tap('Preview the bill')
+    expect(await within(await screen.findByRole('dialog', { name: 'Bill' })).findByText(/not printed yet/)).toBeInTheDocument()
+    expect(calls).not.toContain('POST /orders/123/bill/print')
+  })
+
   it('takes cash and shows the change to give', async () => {
     const { payments } = billingServer()
     openApp('/new-order?order=123')
@@ -79,6 +89,7 @@ describe('Bill and payment', () => {
     await tap('Take payment')
     const dialog = within(await screen.findByRole('dialog', { name: 'Pay order 000123' }))
     const received = await dialog.findByLabelText('Cash received')
+    expect(received).toHaveFocus()
     await userEvent.type(received, '4000')
     await userEvent.click(dialog.getByRole('button', { name: 'Take payment' }))
     expect(await dialog.findByText('This is less than the total.')).toBeInTheDocument()
@@ -143,6 +154,36 @@ describe('Bill and payment', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Take payment' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('counted only once')
     expect(dialog.getByLabelText('Cash received')).toBeDisabled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Order 000123 is paid' })).toBeInTheDocument()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('keeps the payment and its key when the whole connection is lost', async () => {
+    const { calls, handlers } = billingServer()
+    const working = handlers['POST /orders/123/payment']
+    const loading = handlers['GET /shifts/current']
+    const keys: string[] = []
+    const lost = () => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
+    }
+    handlers['POST /orders/123/payment'] = (request) => {
+      keys.push((request.body as NewPayment).requestKey)
+      return keys.length === 1 ? lost() : working(request)
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Take payment')
+    await tap('Exact amount')
+    const dialog = within(screen.getByRole('dialog'))
+    handlers['GET /shifts/current'] = lost
+    await userEvent.click(dialog.getByRole('button', { name: 'Take payment' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('counted only once')
+    const before = calls.length
+    fireEvent(window, new Event('visibilitychange'))
+    await waitFor(() => expect(calls.slice(before)).toContain('GET /shifts/current'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    handlers['GET /shifts/current'] = loading
     await userEvent.click(dialog.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { name: 'Order 000123 is paid' })).toBeInTheDocument()
     expect(keys[1]).toBe(keys[0])

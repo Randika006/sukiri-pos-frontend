@@ -10,7 +10,7 @@ export function KitchenTickets({ orderId }: { orderId: number }) {
   const kots = useKots(orderId)
   const reprint = useReprintKot()
 
-  if (kots.isError) {
+  if (kots.isLoadingError) {
     return <LoadError error={kots.error} onRetry={() => kots.refetch()} />
   }
   if (!kots.data?.length) {

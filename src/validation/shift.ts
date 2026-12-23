@@ -1,7 +1,9 @@
 import * as yup from 'yup'
 import { aboveZero, money } from './decimal'
+import { printable } from './text'
 
-const reason = yup.string().trim().required('Enter the reason.').max(255, 'Use at most 255 characters.')
+/** Printed on the shift report */
+const reason = printable(255).required('Enter the reason.')
 
 export const openShiftSchema = yup.object({
   openingFloat: money().required('Enter the cash in the drawer. Use 0 if it is empty.'),

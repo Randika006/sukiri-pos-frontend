@@ -1,8 +1,9 @@
-import { KeyRound, LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { KeyRound, LogOut, Menu as MenuIcon, X } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { toApiError } from '@/api/errors'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
+import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { useAuth, useCurrentUser } from '@/context/auth-context'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,8 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function AppShell() {
   const user = useCurrentUser()
   const { logout } = useAuth()
+  /** On a phone the screens are behind a button. Everywhere else they are always shown. */
+  const [menuOpen, setMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string>()
 
@@ -45,14 +48,34 @@ export function AppShell() {
         Skip to content
       </a>
       <header className="flex shrink-0 flex-col border-b bg-sidebar md:w-28 md:border-r md:border-b-0 print:hidden">
-        <p className="px-4 pt-3 text-base leading-tight font-semibold text-primary md:px-2 md:py-4 md:text-center">
-          Sukiri Hotel
-        </p>
-        <div className="flex overflow-auto p-2 md:min-h-0 md:flex-1 md:flex-col md:justify-between">
+        <div className="flex items-center justify-between gap-4 py-1 pr-2 pl-4 md:p-0">
+          <p className="text-base leading-tight font-semibold text-primary md:w-full md:px-2 md:py-4 md:text-center">
+            Sukiri Hotel
+          </p>
+          <Button
+            variant="ghost"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="screens"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
+            Screens
+          </Button>
+        </div>
+        <div
+          id="screens"
+          // Choosing any screen closes it.
+          onClick={() => setMenuOpen(false)}
+          className={cn(
+            'max-h-[calc(100dvh-4rem)] overflow-auto p-2 md:flex md:max-h-none md:min-h-0 md:flex-1 md:flex-col md:justify-between',
+            !menuOpen && 'max-md:hidden',
+          )}
+        >
           <nav aria-label="Main">
-            <ul className="flex gap-1 md:flex-col">
+            <ul className="grid grid-cols-3 gap-1 md:flex md:flex-col">
               {screensFor(user.role).map(({ path, label, icon: Icon }) => (
-                <li key={path} className="shrink-0">
+                <li key={path} className="md:shrink-0">
                   <NavLink to={path} className={navLink}>
                     <Icon aria-hidden="true" className="size-5" />
                     {label}
@@ -63,9 +86,9 @@ export function AppShell() {
           </nav>
           <section
             aria-label="Your account"
-            className="ml-2 flex shrink-0 items-center gap-1 border-l pl-2 md:mt-2 md:ml-0 md:flex-col md:border-t md:border-l-0 md:pt-2 md:pl-0"
+            className="mt-2 grid shrink-0 grid-cols-3 items-center gap-1 border-t pt-2 md:flex md:flex-col"
           >
-            <p className="max-w-24 px-1 text-center text-sm break-words text-muted-foreground">{user.fullName}</p>
+            <p className="px-1 text-center md:max-w-24 text-sm break-words text-muted-foreground">{user.fullName}</p>
             <NavLink to="/change-password" className={navLink}>
               <KeyRound aria-hidden="true" className="size-5" />
               Password
@@ -84,9 +107,13 @@ export function AppShell() {
       </header>
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
         <ErrorMessage>{logoutError}</ErrorMessage>
-        <Outlet />
+        {/* A page never keeps what another user typed or opened. */}
+        <Fragment key={user.id}>
+          <Outlet />
+        </Fragment>
       </main>
-      <Toaster position="bottom-right" closeButton />
+      {/* At the top, because the buttons to send and pay are at the bottom */}
+      <Toaster position="top-center" closeButton />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { openApp } from '@/test/openApp'
@@ -24,8 +24,11 @@ describe('Users screen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Add user' }))
-    await userEvent.type(dialog.getByLabelText('Full name'), 'Nimal')
+    await userEvent.type(dialog.getByLabelText('Full name'), 'නිමල්')
     await userEvent.type(dialog.getByLabelText('Username'), 'nimal')
+    expect(await dialog.findByText(/Use English letters/)).toBeInTheDocument()
+    await userEvent.clear(dialog.getByLabelText('Full name'))
+    await userEvent.type(dialog.getByLabelText('Full name'), 'Nimal')
     await userEvent.type(dialog.getByLabelText('Temporary password'), 'welcome-1')
     await userEvent.click(dialog.getByRole('button', { name: 'Add user' }))
     expect(await dialog.findByText('This password is too long.')).toBeInTheDocument()
@@ -57,6 +60,10 @@ describe('Users screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Nimal' }))
     await userEvent.click(screen.getByRole('switch', { name: 'Can log in' }))
     expect(screen.getByText(/Saving logs Nimal out at once/)).toBeInTheDocument()
+    // A tap beside the dialog does not throw the change away.
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(screen.getByRole('switch', { name: 'Can log in' })).not.toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Nimal was saved.')).toBeInTheDocument()

@@ -114,6 +114,7 @@ export function testItem(changes: Partial<Item> = {}): Item {
     available: true,
     active: true,
     hasRecipe: true,
+    inStock: true,
     imageId: null,
     version: 0,
     ...changes,

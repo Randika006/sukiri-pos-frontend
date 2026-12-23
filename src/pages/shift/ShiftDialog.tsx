@@ -1,6 +1,7 @@
 import { useFormikContext } from 'formik'
 import { useId, useState } from 'react'
 import { AppDialog } from '@/components/common/AppDialog'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DialogForm } from '@/components/common/DialogForm'
 import { FormField } from '@/components/common/FormField'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
@@ -12,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { useCloseShift, useReprintShiftReport, useShift } from '@/hooks/useShifts'
 import { denominations, describeDifference, totalOf } from '@/lib/cash'
 import { formatDateTime } from '@/lib/date'
+import { formatMoney } from '@/lib/money'
 import type { Shift, ShiftResult } from '@/types/shift'
 import { countSchema, differenceSchema } from '@/validation/shift'
 import { CashMovements } from './CashMovements'
@@ -72,19 +74,36 @@ function Step(props: StepProps) {
 
 function CountStep({ shift, onClose }: StepProps) {
   const closeShift = useCloseShift(shift.id)
+  /** The count to confirm, because it cannot change once it is saved */
+  const [counted, setCounted] = useState<string>()
   return (
-    <DialogForm
-      initialValues={{ countedCash: '' }}
-      validationSchema={countSchema}
-      submitLabel="Save count"
-      onCancel={onClose}
-      onSubmit={async ({ countedCash }) => {
-        await closeShift.mutateAsync({ countedCash: countedCash.trim() })
-      }}
-    >
-      <DrawerCounter />
-      <FormField name="countedCash" label="Counted cash" prefix="Rs." inputMode="decimal" autoComplete="off" />
-    </DialogForm>
+    <>
+      <DialogForm
+        initialValues={{ countedCash: '' }}
+        validationSchema={countSchema}
+        submitLabel="Save count"
+        enterMovesOn
+        onCancel={onClose}
+        onSubmit={async ({ countedCash }) => setCounted(countedCash.trim())}
+      >
+        <DrawerCounter />
+        <FormField name="countedCash" label="Counted cash" prefix="Rs." inputMode="decimal" autoComplete="off" />
+      </DialogForm>
+      {counted !== undefined && (
+        <ConfirmDialog
+          title={`Save a count of ${formatMoney(counted)}?`}
+          description="It cannot be changed after this. The expected cash is shown next."
+          confirmLabel="Save count"
+          cancelLabel="Count again"
+          pendingLabel="Saving…"
+          onConfirm={async () => {
+            await closeShift.mutateAsync({ countedCash: counted })
+            setCounted(undefined)
+          }}
+          onClose={() => setCounted(undefined)}
+        />
+      )}
+    </>
   )
 }
 

@@ -55,6 +55,7 @@ export function DiscountDialog({ title, discount, onSave, onClose }: DiscountDia
           : 'It is taken off before service charge and VAT.'
       }
       onClose={onClose}
+      busy={removing}
     >
       <DialogForm
         initialValues={initialValues}
@@ -77,6 +78,7 @@ export function DiscountDialog({ title, discount, onSave, onClose }: DiscountDia
             <FormField
               name="value"
               label="Discount"
+              autoFocus
               inputMode="decimal"
               autoComplete="off"
               {...(values.type === 'PERCENT' ? { suffix: '%' } : { prefix: 'Rs.' })}

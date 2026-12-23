@@ -98,7 +98,7 @@ export function CustomersPage() {
           aria-busy={customers.isPlaceholderData}
           className={cn('space-y-4 transition-opacity', customers.isPlaceholderData && 'opacity-60')}
         >
-          <Table>
+          <Table className="fold-rows">
             <TableHeader>
               <TableRow>
                 <TableHead>Customer</TableHead>

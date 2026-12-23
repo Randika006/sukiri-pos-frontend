@@ -20,6 +20,7 @@ export type OrderSearch = {
   open?: boolean
   /** Such as "2026-12-23" */
   date?: string
+  customerId?: number
   page: number
 }
 

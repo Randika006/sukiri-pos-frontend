@@ -11,7 +11,7 @@ export function BillSection({ orderId }: { orderId: number }) {
   const bill = useBill(orderId)
   const printBill = usePrintBill(orderId)
 
-  if (bill.isError) {
+  if (bill.isLoadingError) {
     return <LoadError error={bill.error} onRetry={() => bill.refetch()} />
   }
   if (!bill.data) {

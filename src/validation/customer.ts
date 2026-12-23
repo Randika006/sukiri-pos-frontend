@@ -8,8 +8,18 @@ const text = (max: number) => yup.string().trim().max(max, `Use at most ${max} c
 export const tin = () =>
   yup.string().trim().matches(/^\d{9}$/, { message: 'A TIN has exactly 9 digits.', excludeEmptyString: true })
 
+/** In any language, with at least one letter or digit. Sinhala and Tamil need the two joiners. */
+function isVisible(name: string) {
+  return (
+    /[\p{L}\p{N}]/u.test(name) &&
+    !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0]/u.test(name.replace(/[\u200C\u200D]/g, ''))
+  )
+}
+
 export const customerSchema = yup.object({
-  name: text(100).required('Enter a name.'),
+  name: text(100)
+    .required('Enter a name.')
+    .test('visible', 'Use letters, numbers and common symbols only.', (value) => !value || isVisible(value)),
   phone: yup
     .string()
     .required('Enter a phone number.')

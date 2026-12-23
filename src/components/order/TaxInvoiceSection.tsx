@@ -15,7 +15,7 @@ export function TaxInvoiceSection({ order }: { order: Order }) {
   const print = usePrintTaxInvoice(order.id)
   const [issuing, setIssuing] = useState(false)
 
-  if (invoice.isError) {
+  if (invoice.isLoadingError) {
     return <LoadError error={invoice.error} onRetry={() => invoice.refetch()} />
   }
   if (invoice.data) {

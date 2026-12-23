@@ -11,7 +11,7 @@ export function SettingsPage() {
         <h1 className="text-2xl font-semibold">Settings</h1>
         <p className="text-muted-foreground">Changes to rates apply to new orders. Orders already started keep theirs.</p>
       </div>
-      {settings.isError ? (
+      {settings.isLoadingError ? (
         <LoadError error={settings.error} onRetry={() => settings.refetch()} />
       ) : settings.data && settings.isFetchedAfterMount ? (
         <SettingsForm

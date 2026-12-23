@@ -16,7 +16,7 @@ type OrderTableProps = {
 
 export function OrderTable({ orders, showCustomer = false, action }: OrderTableProps) {
   return (
-    <Table>
+    <Table className="fold-rows">
       <TableHeader>
         <TableRow>
           <TableHead>Order</TableHead>
@@ -38,12 +38,12 @@ export function OrderTable({ orders, showCustomer = false, action }: OrderTableP
               <span className="font-medium tabular-nums">{formatOrderNumber(order.id)}</span>
               <p className="text-muted-foreground">{orderPlace(order)}</p>
             </TableCell>
-            <TableCell>
+            <TableCell data-label="Started">
               {formatDateTime(order.createdAt)}
               <p className="text-muted-foreground">{order.createdBy}</p>
             </TableCell>
             {showCustomer && (
-              <TableCell className="min-w-32 whitespace-normal">{order.customerName ?? 'Walk-in'}</TableCell>
+              <TableCell data-label="Customer" className="min-w-32 whitespace-normal">{order.customerName ?? 'Walk-in'}</TableCell>
             )}
             <TableCell>
               <div className="flex flex-wrap gap-1">
@@ -51,7 +51,7 @@ export function OrderTable({ orders, showCustomer = false, action }: OrderTableP
                 {order.overdue && <Badge variant="critical">From an earlier day</Badge>}
               </div>
             </TableCell>
-            <TableCell className="text-right">
+            <TableCell data-label="Total" className="text-right">
               <Money amount={order.total} />
             </TableCell>
             {action && <TableCell className="text-right">{action(order)}</TableCell>}

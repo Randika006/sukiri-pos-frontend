@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
@@ -97,7 +97,8 @@ describe('New order screen', () => {
     expect(totals).toHaveTextContent('VAT (18%)Rs. 237.60')
     expect(totals).toHaveTextContent('TotalRs. 1,557.60')
     expect(totals).not.toHaveTextContent('Discount')
-    expect(screen.getByRole('button', { name: 'Takeaway' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Takeaway' })).not.toBeInTheDocument()
+    expect(screen.getByText(/To change the type, cancel it/)).toBeInTheDocument()
   })
 
   it('never loses quick taps', async () => {
@@ -240,6 +241,8 @@ describe('New order screen', () => {
 
     await tap('Cancel order')
     expect(screen.getByText(/no stock was used/)).toBeInTheDocument()
+    await tap('Keep order')
+    await tap('Cancel order')
     await tap('Cancel the order')
     expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Start another order' }))
@@ -318,6 +321,141 @@ describe('New order screen', () => {
     expect(keys[1]).toBe(keys[0])
   })
 
+  it('uses a new key for new items after a lost connection, so that the kitchen gets them', async () => {
+    const { handlers, order, reply } = orderServer(testOrder({ tableRef: '5' }))
+    const keys: string[] = []
+    let tickets: Kot[] = []
+    handlers['GET /orders/123/kots'] = () => ({ status: 200, data: tickets })
+    handlers['POST /orders/123/kots'] = ({ body }) => {
+      keys.push((body as { requestKey: string }).requestKey)
+      tickets = [ticket('PRINTED')]
+      const answer = reply({
+        ...order(),
+        status: 'SENT',
+        lines: order().lines.map((line) => ({ ...line, status: 'SENT' as const })),
+      })
+      if (keys.length === 1) {
+        // The ticket was issued, but the till never hears of it.
+        throw new AxiosError('Network Error', 'ERR_NETWORK')
+      }
+      return answer
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByText('Sent')).toBeInTheDocument()
+    expect(await screen.findByText('First ticket 0057')).toBeInTheDocument()
+    await tap(/Seafood/)
+    await tap('Send 1 more to kitchen')
+    expect(await screen.findByText('Order 000123 was sent to the kitchen.')).toBeInTheDocument()
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('says when one of several quick taps was refused', async () => {
+    const { handlers, order } = orderServer(testOrder({ lines: [testLine({ itemId: 9, itemName: 'Tea' })] }))
+    const adding = handlers['POST /orders/123/lines']
+    handlers['POST /orders/123/lines'] = (request) =>
+      (request.body as { itemId: number }).itemId === 1
+        ? problem(409, 'ITEM_NOT_SELLABLE', 'Chicken Kottu is sold out.')
+        : adding(request)
+    openApp('/new-order?order=123')
+
+    // Both taps come before the first answer.
+    fireEvent.click(await screen.findByRole('button', { name: /^Chicken Kottu/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Seafood/ }))
+    await waitFor(() => expect(order().lines).toHaveLength(2))
+    expect(await screen.findByText('Chicken Kottu is sold out.')).toBeInTheDocument()
+  })
+
+  it('saves the table and then sends when Send is clicked straight after typing it', async () => {
+    const { calls, handlers, order, reply } = orderServer(testOrder({ tableRef: '1' }))
+    let saved = () => {}
+    handlers['PATCH /orders/123'] = async ({ body }) => {
+      await new Promise<void>((resolve) => (saved = resolve))
+      return reply({ ...order(), tableRef: (body as { tableRef: string }).tableRef })
+    }
+    handlers['POST /orders/123/kots'] = () => reply({ ...sentOrder, tableRef: order().tableRef })
+    openApp('/new-order?order=123')
+
+    const table = await screen.findByLabelText('Table')
+    await userEvent.clear(table)
+    await userEvent.type(table, '5')
+    // Pressing the button leaves the box, which starts saving the table before the button is let go.
+    const mouse = userEvent.setup()
+    const button = screen.getByRole('button', { name: 'Send to kitchen' })
+    await mouse.pointer({ target: button, keys: '[MouseLeft>]' })
+    await waitFor(() => expect(calls).toContain('PATCH /orders/123'))
+    await mouse.pointer({ target: button, keys: '[/MouseLeft]' })
+    expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled()
+    expect(calls).not.toContain('POST /orders/123/kots')
+    saved()
+
+    expect(await screen.findByText('Order 000123 was sent to the kitchen.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Table')).toHaveValue('5')
+  })
+
+  it('does not send when the change just before it was not saved', async () => {
+    const { calls, handlers } = orderServer(testOrder({ tableRef: '1' }))
+    let fail = () => {}
+    handlers['PATCH /orders/123'] = async () => {
+      await new Promise<void>((resolve) => (fail = resolve))
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
+    }
+    openApp('/new-order?order=123')
+
+    const table = await screen.findByLabelText('Table')
+    await userEvent.clear(table)
+    await userEvent.type(table, '5')
+    await tap('Send to kitchen')
+    fail()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not sent, because a change before it was not saved.')
+    expect(calls).not.toContain('POST /orders/123/kots')
+    // The box shows the table that the ticket would have.
+    expect(screen.getByLabelText('Table')).toHaveValue('1')
+    expect(screen.getByRole('button', { name: 'Send to kitchen' })).toBeEnabled()
+  })
+
+  it('does not say that nothing was changed when the answer to an approved change was lost', async () => {
+    const { handlers } = orderServer(sentOrder)
+    handlers['POST /orders/123/lines/1/cancel'] = ({ body }) => {
+      if ((body as { approval?: unknown }).approval) {
+        throw new AxiosError('Network Error', 'ERR_NETWORK')
+      }
+      return problem(403, 'APPROVAL_REQUIRED', 'An admin must approve this.')
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Cancel Chicken Kottu')
+    await userEvent.type(screen.getByLabelText('Reason'), 'Changed their mind')
+    await tap('Cancel the item')
+    const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
+    await userEvent.type(approval.getByLabelText('Admin username'), 'kamala')
+    await userEvent.type(approval.getByLabelText('Admin password'), 'secret')
+    await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
+    expect(await approval.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    await userEvent.click(approval.getByRole('button', { name: 'Cancel' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been saved')
+    await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
+    expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the menu on screen when it cannot be loaded again', async () => {
+    const { calls, handlers } = orderServer()
+    openApp('/new-order')
+    await userEvent.type(await screen.findByLabelText('Search the menu'), 'kottu')
+    const before = calls.length
+    handlers['GET /items'] = () => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
+    }
+    // Coming back to the window loads the menu again.
+    fireEvent(window, new Event('visibilitychange'))
+    await waitFor(() => expect(calls.slice(before)).toContain('GET /items'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByLabelText('Search the menu')).toHaveValue('kottu')
+  })
+
   it('says what to do when a ticket was not confirmed', async () => {
     const { calls, handlers } = orderServer(sentOrder)
     let tickets = [ticket('FAILED', 'The kitchen printer is out of paper.')]
@@ -350,6 +488,7 @@ describe('New order screen', () => {
 
     await tap('Cancel Chicken Kottu')
     expect(screen.getByText(/stock is not put back/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep item' })).toBeInTheDocument()
     await tap('Cancel the item')
     expect(await screen.findByText('Enter the reason.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Reason'), 'Changed their mind')
@@ -365,5 +504,42 @@ describe('New order screen', () => {
       reason: 'Changed their mind',
       approval: { username: 'kamala', password: 'secret' },
     })
+  })
+
+  it('offers open orders on an empty screen, one tap away', async () => {
+    const { handlers } = orderServer(testOrder({ tableRef: '5' }))
+    let asked: unknown
+    handlers['GET /orders'] = ({ params }) => {
+      asked = params
+      return {
+        status: 200,
+        data: pageOf([{ ...testOrder({ tableRef: '5' }), customerName: null, overdue: false }]),
+      }
+    }
+    openApp('/new-order')
+
+    const open = within(await screen.findByRole('region', { name: 'Open orders' }))
+    expect(asked).toMatchObject({ open: true })
+    await userEvent.click(open.getByRole('link', { name: 'Dine-in, table 5 000123 Rs. 1,557.60 Not sent' }))
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Open orders' })).not.toBeInTheDocument()
+  })
+
+  it('warns about an item that has run out of ingredients, but lets it be ordered', async () => {
+    const { handlers } = orderServer()
+    handlers['GET /items'] = () => ({ status: 200, data: pageOf([testItem({ inStock: false }), rice]) })
+    openApp('/new-order')
+
+    expect(await screen.findByRole('button', { name: /Seafood/ })).not.toHaveTextContent('Out of stock')
+    await tap(/Chicken Kottu.*Out of stock/)
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+  })
+
+  it('starts a discount in the box for its value', async () => {
+    orderServer(testOrder())
+    openApp('/new-order?order=123')
+
+    await tap('Discount')
+    expect(screen.getByRole('textbox', { name: 'Discount' })).toHaveFocus()
   })
 })

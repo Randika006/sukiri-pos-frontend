@@ -34,15 +34,20 @@ export function readOrder(queryClient: QueryClient, id: number): Order | undefin
 /** Shows the order as the server just returned it, and reloads the lists it appears in. */
 export function storeOrder(queryClient: QueryClient, order: Order) {
   queryClient.setQueryData(orderKey(order.id), order)
+  reloadRelated(queryClient, order.id)
+}
+
+function reloadRelated(queryClient: QueryClient, id: number) {
   void queryClient.invalidateQueries({ queryKey: ordersKey })
   // Sending to the kitchen uses stock.
   void queryClient.invalidateQueries({ queryKey: ingredientsKey })
-  void queryClient.invalidateQueries({ queryKey: [...kotsKey, order.id] })
-  void queryClient.invalidateQueries({ queryKey: ['bills', order.id] })
-  void queryClient.invalidateQueries({ queryKey: ['taxInvoices', order.id] })
+  void queryClient.invalidateQueries({ queryKey: [...kotsKey, id] })
+  void queryClient.invalidateQueries({ queryKey: ['bills', id] })
+  void queryClient.invalidateQueries({ queryKey: ['taxInvoices', id] })
 }
 
-/** After a failure, what is shown may be out of date. */
+/** After a failure, what is shown may be out of date. If the answer was lost, there may be a new ticket or bill too. */
 export function reloadOrder(queryClient: QueryClient, id: number) {
+  reloadRelated(queryClient, id)
   return queryClient.invalidateQueries({ queryKey: orderKey(id) })
 }

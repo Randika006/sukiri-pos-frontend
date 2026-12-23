@@ -22,6 +22,11 @@ function Toaster(props: ToasterProps) {
         } as React.CSSProperties
       }
       {...props}
+      toastOptions={{
+        ...props.toastOptions,
+        // The button to close is small, so its touch area reaches beyond it.
+        classNames: { closeButton: "after:absolute after:-inset-3 after:content-['']" },
+      }}
     />
   )
 }
