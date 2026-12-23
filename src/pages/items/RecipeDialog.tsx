@@ -192,6 +192,12 @@ function Estimates({ recipe, outdated }: { recipe: Recipe; outdated: boolean }) 
           </div>
         ))}
       </dl>
+      {recipe.revenue !== recipe.price && (
+        <p className="text-muted-foreground">
+          The price includes charges. Without them it is <Money amount={recipe.revenue} />, which profit and margin are
+          based on.
+        </p>
+      )}
       <p className="text-muted-foreground">
         {outdated
           ? 'These figures are for the saved recipe. Save to update them.'

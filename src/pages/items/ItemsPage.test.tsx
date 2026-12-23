@@ -24,6 +24,7 @@ const emptyRecipe: Recipe = {
   itemName: 'Egg Kottu',
   version: 0,
   price: '950.50',
+  revenue: '950.50',
   lines: [],
   estimatedFoodCost: null,
   estimatedProfit: null,
@@ -149,6 +150,27 @@ describe('Items screen', () => {
       ],
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the price without the charges it includes', async () => {
+    const { handlers } = menuServer()
+    handlers['GET /items/10/recipe'] = () => ({
+      status: 200,
+      data: {
+        ...emptyRecipe,
+        price: '1298.00',
+        revenue: '1000.00',
+        estimatedFoodCost: '400.00',
+        estimatedProfit: '600.00',
+        estimatedMarginPercent: '60.00',
+      },
+    })
+    openApp('/items')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Recipe of Chicken Kottu' }))
+    const estimates = await screen.findByRole('region', { name: 'Estimates' })
+    expect(estimates).toHaveTextContent('Rs. 1,298.00')
+    expect(estimates).toHaveTextContent('Without them it is Rs. 1,000.00')
   })
 
   it('asks before removing an item, and removes it by making it inactive', async () => {
