@@ -37,14 +37,14 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex h-dvh flex-col md:flex-row">
+    <div className="flex h-dvh flex-col md:flex-row print:block print:h-auto">
       <a
         href="#main"
         className="sr-only z-10 rounded-md bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <header className="flex shrink-0 flex-col border-b bg-sidebar md:w-28 md:border-r md:border-b-0">
+      <header className="flex shrink-0 flex-col border-b bg-sidebar md:w-28 md:border-r md:border-b-0 print:hidden">
         <p className="px-4 pt-3 text-base leading-tight font-semibold text-primary md:px-2 md:py-4 md:text-center">
           Sukiri Hotel
         </p>
@@ -82,7 +82,7 @@ export function AppShell() {
           </section>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6">
+      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
         <ErrorMessage>{logoutError}</ErrorMessage>
         <Outlet />
       </main>

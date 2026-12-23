@@ -13,6 +13,7 @@ import { NativeSelectOption } from '@/components/ui/native-select'
 import { useRecipe, useReplaceRecipe } from '@/hooks/useMenu'
 import { useIngredients } from '@/hooks/useStock'
 import { formatMoney } from '@/lib/money'
+import { formatPercent } from '@/lib/percent'
 import { plainQuantity, unitSymbols } from '@/lib/quantity'
 import type { Item, Recipe } from '@/types/menu'
 import type { Ingredient } from '@/types/stock'
@@ -166,10 +167,6 @@ function RecipeForm({ recipe, ingredients, onClose }: RecipeFormProps) {
 /** The server may refuse the recipe as a whole. Errors of one line are shown beside it. */
 function linesError({ lines }: FormikErrors<Values>) {
   return typeof lines === 'string' ? lines : undefined
-}
-
-function formatPercent(percent: string | null) {
-  return percent === null ? 'N/A' : `${percent}%`
 }
 
 function Estimates({ recipe, outdated }: { recipe: Recipe; outdated: boolean }) {

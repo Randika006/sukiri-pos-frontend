@@ -6,18 +6,17 @@ import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { ShiftPage } from '@/pages/shift/ShiftPage'
 import { StockPage } from '@/pages/stock/StockPage'
 import { ChangePasswordPage } from '@/pages/change-password/ChangePasswordPage'
-import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NewOrderPage } from '@/pages/new-order/NewOrderPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrdersPage } from '@/pages/orders/OrdersPage'
+import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { UsersPage } from '@/pages/users/UsersPage'
 import { screens } from './navigation'
 import { RequireLogin } from './RequireLogin'
 import { RequireRole } from './RequireRole'
 
-/** Screens that are built. The others show a placeholder. */
 const pages: Record<string, React.ReactNode> = {
   '/new-order': <NewOrderPage />,
   '/shift': <ShiftPage />,
@@ -25,6 +24,7 @@ const pages: Record<string, React.ReactNode> = {
   '/customers': <CustomersPage />,
   '/items': <ItemsPage />,
   '/stock': <StockPage />,
+  '/reports': <ReportsPage />,
   '/users': <UsersPage />,
   '/settings': <SettingsPage />,
 }
@@ -45,7 +45,7 @@ export const routes: RouteObject[] = [
                 path: screen.path,
                 element: (
                   <RequireRole roles={screen.roles}>
-                    {pages[screen.path] ?? <ComingSoonPage screen={screen} />}
+                    {pages[screen.path]}
                   </RequireRole>
                 ),
               })),

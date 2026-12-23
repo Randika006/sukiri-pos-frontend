@@ -4,6 +4,7 @@ import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { OrderDialog } from '@/components/order/OrderDialog'
 import { Button } from '@/components/ui/button'
 import { formatOrderNumber, isOpen, orderStatusNames } from '@/lib/order'
+import { LowStockLink } from './LowStockLink'
 import { Menu } from './Menu'
 import { OrderPanel } from './OrderPanel'
 import { PaidOrder } from './PaidOrder'
@@ -52,7 +53,10 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{order ? `Order ${formatOrderNumber(order.id)}` : 'New order'}</h1>
-        {order && <StartAnother />}
+        <div className="flex flex-wrap gap-2">
+          <LowStockLink />
+          {order && <StartAnother />}
+        </div>
       </div>
       <div className="grid gap-6 md:gap-4 lg:gap-6 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Menu onChoose={editor.addItem} />
