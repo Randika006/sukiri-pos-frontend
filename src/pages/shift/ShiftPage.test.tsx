@@ -264,4 +264,24 @@ describe('Shift screen', () => {
     await waitFor(() => expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true'))
     expect(calls).not.toContain('GET /shifts')
   })
+
+  it('does not turn 2.5 notes into 25, and lets a typed total replace the notes', async () => {
+    shiftServer(testShift())
+    openApp('/shift')
+
+    await tap('Count and close')
+    const count = within(await screen.findByRole('dialog', { name: 'Count the drawer of Nimal' }))
+    await userEvent.type(count.getByLabelText('Rs. 100'), '2.5')
+    expect(count.getByLabelText('Rs. 100')).toHaveValue('2.5')
+    expect(count.getByRole('alert')).toHaveTextContent('whole number')
+    expect(count.getByLabelText('Counted cash')).toHaveValue('')
+
+    await userEvent.clear(count.getByLabelText('Rs. 100'))
+    await userEvent.type(count.getByLabelText('Rs. 100'), '25')
+    expect(count.getByLabelText('Counted cash')).toHaveValue('2500.00')
+    await userEvent.clear(count.getByLabelText('Counted cash'))
+    await userEvent.type(count.getByLabelText('Counted cash'), '2600')
+    expect(count.getByLabelText('Rs. 100')).toHaveValue('')
+    expect(count.getByLabelText('Counted cash')).toHaveValue('2600')
+  })
 })

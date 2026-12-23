@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { openApp } from '@/test/openApp'
@@ -72,7 +72,12 @@ describe('Orders screen', () => {
     })
     openApp('/orders')
 
-    await userEvent.selectOptions(await screen.findByLabelText('Show'), 'Paid')
+    // While a year is typed it is 0002, 0020 and so on, which is no date to search for.
+    fireEvent.change(await screen.findByLabelText('Day started'), { target: { value: '0202-12-24' } })
+    fireEvent.change(screen.getByLabelText('Day started'), { target: { value: '2026-12-24' } })
+    await waitFor(() => expect(searches.at(-1)).toMatchObject({ date: '2026-12-24' }))
+    expect(searches).not.toContainEqual(expect.objectContaining({ date: '0202-12-24' }))
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'Paid')
     await waitFor(() => expect(searches.at(-1)).toMatchObject({ status: 'PAID' }))
     expect(await screen.findByText('No orders found')).toBeInTheDocument()
   })

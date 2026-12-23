@@ -16,7 +16,7 @@ type OrderTableProps = {
 
 export function OrderTable({ orders, showCustomer = false, action }: OrderTableProps) {
   return (
-    <Table className="fold-rows">
+    <Table className="fold-rows fold-early">
       <TableHeader>
         <TableRow>
           <TableHead>Order</TableHead>
@@ -43,7 +43,7 @@ export function OrderTable({ orders, showCustomer = false, action }: OrderTableP
               <p className="text-muted-foreground">{order.createdBy}</p>
             </TableCell>
             {showCustomer && (
-              <TableCell data-label="Customer" className="min-w-32 whitespace-normal">{order.customerName ?? 'Walk-in'}</TableCell>
+              <TableCell data-label="Customer" className="min-w-32 wrap-anywhere whitespace-normal">{order.customerName ?? 'Walk-in'}</TableCell>
             )}
             <TableCell>
               <div className="flex flex-wrap gap-1">

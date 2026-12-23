@@ -157,8 +157,11 @@ describe('Voiding a paid order', () => {
     await tap('Void the order')
     await approve()
     const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
-    expect(await approval.findByRole('alert')).toHaveTextContent('Cannot reach the server')
-    // A refusal of the second try says nothing about the first.
+    expect(await approval.findByRole('alert')).toHaveTextContent('may or may not have been saved')
+    // A refusal of the second try says nothing about the first. The password is typed again for each try.
+    expect(approval.getByLabelText('Admin password')).toHaveValue('')
+    expect(approval.getByLabelText('Admin password')).toHaveFocus()
+    await userEvent.type(approval.getByLabelText('Admin password'), 'secret')
     await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
     expect(await approval.findByText('Not approved.')).toBeInTheDocument()
     await userEvent.click(approval.getByRole('button', { name: 'Cancel' }))
@@ -171,5 +174,16 @@ describe('Voiding a paid order', () => {
     expect(await screen.findByRole('heading', { name: 'Order 000123 was voided' })).toBeInTheDocument()
     expect(await screen.findByText('Give back in cash')).toHaveTextContent('Rs. 1,770.00')
     expect(new Set(sent.map(({ requestKey }) => requestKey)).size).toBe(1)
+  })
+
+  it('asks for an open shift before an admin has to approve', async () => {
+    const { handlers, sent } = voidServer()
+    handlers['GET /shifts/current'] = () => ({ status: 204, data: '' })
+    openApp('/new-order?order=123')
+
+    await tap('Void order')
+    expect(await screen.findByText(/Open a shift before you void an order/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to Shift' })).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
   })
 })

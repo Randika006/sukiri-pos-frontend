@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openApp } from '@/test/openApp'
 import {
   fakeServer,
@@ -95,10 +95,10 @@ describe('New order screen', () => {
     const totals = screen.getByLabelText('Order totals')
     expect(totals).toHaveTextContent('Service charge (10%)Rs. 120.00')
     expect(totals).toHaveTextContent('VAT (18%)Rs. 237.60')
-    expect(totals).toHaveTextContent('TotalRs. 1,557.60')
+    expect(screen.getByText('Total')).toHaveTextContent('Rs. 1,557.60')
     expect(totals).not.toHaveTextContent('Discount')
     expect(screen.queryByRole('button', { name: 'Takeaway' })).not.toBeInTheDocument()
-    expect(screen.getByText(/To change the type, cancel it/)).toBeInTheDocument()
+    expect(screen.getByText(/To change it, cancel and start/)).toBeInTheDocument()
   })
 
   it('never loses quick taps', async () => {
@@ -116,26 +116,116 @@ describe('New order screen', () => {
     await waitFor(() => expect(screen.getByLabelText('Quantity of Chicken Kottu')).toHaveTextContent('3'))
   })
 
-  it('does not start a second order when the first answer was lost', async () => {
-    const { handlers, order } = orderServer()
-    const working = handlers['POST /orders']
-    const keys: string[] = []
-    handlers['POST /orders'] = (request) => {
-      keys.push((request.body as { requestKey: string }).requestKey)
-      if (keys.length === 1) {
-        throw new AxiosError('Network Error', 'ERR_NETWORK')
+  /** Every try to save a new order loses its answer, until the test says otherwise. */
+  function losesTheFirstOrder(saved: boolean) {
+    const server = orderServer()
+    const working = server.handlers['POST /orders']
+    const requests: { requestKey: string; orderType: string; tableRef: string }[] = []
+    server.handlers['POST /orders'] = (request) => {
+      const order = request.body as (typeof requests)[number]
+      requests.push(order)
+      if (requests.length > 1) {
+        return server.reply(testOrder({ orderType: order.orderType as Order['orderType'], tableRef: order.tableRef }), 201)
       }
-      return working(request)
+      server.handlers[`GET /orders/by-key/${order.requestKey}`] = () =>
+        saved ? { status: 200, data: server.order() } : { status: 204, data: '' }
+      if (saved) {
+        void working(request)
+      }
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
     }
+    server.handlers['PATCH /orders/123'] = ({ body }) =>
+      server.reply({ ...server.order(), tableRef: (body as { tableRef: string }).tableRef })
+    return { ...server, requests }
+  }
+
+  it('goes on with the first order when only its answer was lost', async () => {
+    const { order, requests } = losesTheFirstOrder(true)
     openApp('/new-order')
 
     await tap(/Chicken Kottu/)
     expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Table'), '7')
     await tap(/Seafood/)
 
     expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
     await waitFor(() => expect(order().lines.map(({ itemName }) => itemName)).toEqual([kottu.name, rice.name]))
-    expect(keys[1]).toBe(keys[0])
+    expect(order().tableRef).toBe('7')
+    expect(requests).toHaveLength(1)
+  })
+
+  it('starts with what is on screen now when the first order never arrived', async () => {
+    const { requests } = losesTheFirstOrder(false)
+    openApp('/new-order')
+
+    await userEvent.type(await screen.findByLabelText('Table'), '1')
+    await tap(/Chicken Kottu/)
+    expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument()
+    await tap('Takeaway')
+    await tap(/Seafood/)
+
+    expect(await screen.findByText('Takeaway.')).toBeInTheDocument()
+    expect(requests[1]).toMatchObject({ orderType: 'TAKEAWAY', lines: [{ itemId: 2, quantity: 1 }] })
+    // The first one may still arrive late, so it keeps its key and can never become a second order.
+    expect(requests[1].requestKey).toBe(requests[0].requestKey)
+  })
+
+  it('repeats a tap on the latest order when another till changed the line', async () => {
+    const { handlers, order, reply } = orderServer(testOrder())
+    const sent: unknown[] = []
+    handlers['PUT /orders/123/lines/1'] = ({ body }) => {
+      const { quantity, notes, before } = body as { quantity: number; notes: string; before: { quantity: number } }
+      sent.push(body)
+      return before.quantity === order().lines[0].quantity
+        ? reply(testOrder({ lines: [testLine({ quantity, notes })] }))
+        : problem(409, 'STALE_DATA', 'Someone else changed this record.')
+    }
+    openApp('/new-order?order=123')
+    const more = await screen.findByRole('button', { name: 'One more Chicken Kottu' })
+    // Meanwhile on another till
+    reply(testOrder({ lines: [testLine({ quantity: 4, notes: 'No chilli' })] }))
+    await userEvent.click(more)
+
+    await waitFor(() => expect(order().lines[0]).toMatchObject({ quantity: 5, notes: 'No chilli' }))
+    expect(sent).toHaveLength(2)
+    expect(await screen.findByText('Note: No chilli')).toBeInTheDocument()
+  })
+
+  it('fails at once without a network, and never sends anything later', async () => {
+    const { calls, handlers } = orderServer(testOrder({ tableRef: '5' }))
+    openApp('/new-order?order=123')
+    await screen.findByRole('button', { name: 'Send to kitchen' })
+    handlers['POST /orders/123/kots'] = () => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
+    }
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    fireEvent(window, new Event('offline'))
+    expect(await screen.findByText(/This till has no network/)).toBeInTheDocument()
+    await tap('Send to kitchen')
+    expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument()
+
+    const tries = calls.filter((call) => call.endsWith('/kots') && call.startsWith('POST')).length
+    online.mockRestore()
+    fireEvent(window, new Event('online'))
+    await waitFor(() => expect(screen.queryByText(/This till has no network/)).not.toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(calls.filter((call) => call.endsWith('/kots') && call.startsWith('POST'))).toHaveLength(tries)
+  })
+
+  it('shows what is being added when saving is slow', async () => {
+    const { handlers, reply } = orderServer()
+    let answer = () => {}
+    handlers['POST /orders'] = async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return reply(testOrder(), 201)
+    }
+    openApp('/new-order')
+    await tap(/Chicken Kottu/)
+    expect(await screen.findByText('Adding 1 × Chicken Kottu…')).toBeInTheDocument()
+    expect(screen.queryByText('Tap an item to add it.')).not.toBeInTheDocument()
+    answer()
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Adding/)).not.toBeInTheDocument()
   })
 
   it('opens a saved order, adds a kitchen note and changes the quantity', async () => {
@@ -231,7 +321,7 @@ describe('New order screen', () => {
     await tap('Walk-in customer')
     await tap(/Nimal Perera/)
     expect(await screen.findByRole('button', { name: 'Nimal Perera, 077 123 4567' })).toBeInTheDocument()
-    expect(sent).toEqual({ tableRef: '5', customerId: 7 })
+    expect(sent).toEqual({ tableRef: '5', customerId: 7, before: { tableRef: '5', customerId: null } })
   })
 
   it('cancels a draft after asking', async () => {
@@ -433,7 +523,7 @@ describe('New order screen', () => {
     await userEvent.type(approval.getByLabelText('Admin username'), 'kamala')
     await userEvent.type(approval.getByLabelText('Admin password'), 'secret')
     await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
-    expect(await approval.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    expect(await approval.findByRole('alert')).toHaveTextContent('may or may not have been saved')
     await userEvent.click(approval.getByRole('button', { name: 'Cancel' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been saved')
@@ -541,5 +631,20 @@ describe('New order screen', () => {
 
     await tap('Discount')
     expect(screen.getByRole('textbox', { name: 'Discount' })).toHaveFocus()
+  })
+
+  it('marks and selects the table box when the order needs a table', async () => {
+    const { handlers } = orderServer(testOrder())
+    const message = 'Enter the table before sending the order to the kitchen.'
+    handlers['POST /orders/123/kots'] = () =>
+      problem(400, 'VALIDATION_FAILED', message, { errors: [{ field: 'tableRef', message }] })
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    const table = screen.getByLabelText('Table')
+    expect(table).toHaveFocus()
+    expect(table).toHaveAttribute('aria-invalid', 'true')
+    expect(table).toHaveAccessibleDescription(message)
   })
 })

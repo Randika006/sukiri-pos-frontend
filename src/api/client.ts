@@ -1,6 +1,6 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { toApiError } from './errors'
-import { getAccessToken, renewSession } from './session'
+import { checkRole, getAccessToken, renewSession } from './session'
 
 type RetriableConfig = InternalAxiosRequestConfig & { retried?: boolean }
 
@@ -22,6 +22,9 @@ apiClient.interceptors.response.use(
   async (error: unknown) => {
     const failure = toApiError(error)
     const config = isAxiosError(error) ? (error.config as RetriableConfig | undefined) : undefined
+    if (failure.code === 'FORBIDDEN') {
+      checkRole()
+    }
     if (failure.code !== 'NOT_AUTHENTICATED' || !config || config.retried) {
       throw failure
     }

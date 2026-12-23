@@ -107,16 +107,25 @@ function CountStep({ shift, onClose }: StepProps) {
   )
 }
 
+const isWhole = (count = '') => /^\d*$/.test(count)
+
 /** Adds up notes and coins into the total. The total can also be typed directly. */
 function DrawerCounter() {
   const id = useId()
-  const { setFieldValue } = useFormikContext()
+  const { values, setFieldValue } = useFormikContext<{ countedCash: string }>()
   const [counts, setCounts] = useState<Partial<Record<number, string>>>({})
+  const wrong = Object.values(counts).some((count) => !isWhole(count))
+  const total = wrong ? '' : totalOf(counts)
 
   function change(value: number, typed: string) {
-    const next = { ...counts, [value]: typed.replace(/\D/g, '').slice(0, 5) }
+    const next = { ...counts, [value]: typed.trim().slice(0, 5) }
     setCounts(next)
-    void setFieldValue('countedCash', totalOf(next))
+    void setFieldValue('countedCash', Object.values(next).every(isWhole) ? totalOf(next) : '')
+  }
+
+  // A total typed by hand replaces the notes, which would no longer agree with it.
+  if (Object.keys(counts).length > 0 && values.countedCash !== total) {
+    setCounts({})
   }
 
   return (
@@ -134,11 +143,18 @@ function DrawerCounter() {
               autoComplete="off"
               placeholder="0"
               value={counts[value] ?? ''}
+              aria-invalid={!isWhole(counts[value])}
+              aria-describedby={isWhole(counts[value]) ? undefined : `${id}-error`}
               onChange={(event) => change(value, event.target.value)}
             />
           </div>
         ))}
       </div>
+      {wrong && (
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+          Enter how many notes or coins there are, as a whole number such as 25.
+        </p>
+      )}
     </fieldset>
   )
 }
@@ -200,24 +216,26 @@ function Figures({ shift, result }: { shift: Shift; result: ShiftResult }) {
     ['Cash refunds', `-${result.cashRefunds}`],
   ]
   return (
-    <dl aria-label="Shift figures" className="space-y-1 rounded-lg bg-muted p-4 text-sm">
-      {rows.map(([label, amount]) => (
-        <Row key={label} label={label} amount={amount} />
-      ))}
-      <div className="space-y-1 border-t pt-2">
+    <section aria-label="Shift figures" className="space-y-2 rounded-lg bg-muted p-4 text-sm">
+      <dl className="space-y-1">
+        {rows.map(([label, amount]) => (
+          <Row key={label} label={label} amount={amount} />
+        ))}
+      </dl>
+      <dl className="space-y-1 border-t pt-2">
         <Row label="Expected cash" amount={result.expectedCash} />
         <Row label="Counted cash" amount={result.countedCash} />
         <div className="flex justify-between gap-4 text-base font-semibold">
           <dt>Difference</dt>
           <dd className="tabular-nums">{describeDifference(result.difference)}</dd>
         </div>
-      </div>
+      </dl>
       {result.differenceReason && <p className="wrap-anywhere">Reason: {result.differenceReason}</p>}
-      <div className="space-y-1 border-t pt-2">
+      <dl className="space-y-1 border-t pt-2">
         <Row label="Card sales (not in the drawer)" amount={result.cardSales} />
         <Row label="Card refunds (not in the drawer)" amount={`-${result.cardRefunds}`} />
-      </div>
-    </dl>
+      </dl>
+    </section>
   )
 }
 

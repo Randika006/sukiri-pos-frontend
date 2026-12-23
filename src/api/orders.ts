@@ -1,5 +1,5 @@
 import type { PageOf } from '@/types/api'
-import type { Approval, DiscountType, Order, OrderStatus, OrderSummary, OrderType } from '@/types/order'
+import type { Approval, DiscountType, Order, OrderLine, OrderStatus, OrderSummary, OrderType } from '@/types/order'
 import { apiClient } from './client'
 
 export type NewOrder = {
@@ -40,7 +40,16 @@ export const getOrder = (id: number) => change(apiClient.get(`/orders/${id}`))
 
 export const createOrder = (order: NewOrder) => change(apiClient.post('/orders', order))
 
-export const updateOrderDetails = (id: number, details: { tableRef: string; customerId: number | null }) =>
+/** @returns null when no order was saved with this key */
+export async function findOrderByKey(requestKey: string): Promise<Order | null> {
+  return (await apiClient.get<Order | ''>(`/orders/by-key/${requestKey}`)).data || null
+}
+
+/** What the screen showed. The server refuses the change with STALE_DATA if another till changed it since. */
+type Details = { tableRef: string | null; customerId: number | null }
+export type LineBefore = Pick<OrderLine, 'quantity' | 'notes'>
+
+export const updateOrderDetails = (id: number, details: Details & { before: Details }) =>
   change(apiClient.patch(`/orders/${id}`, details))
 
 export const addOrderLine = (id: number, line: { requestKey: string; itemId: number; quantity: number }) =>
@@ -49,7 +58,7 @@ export const addOrderLine = (id: number, line: { requestKey: string; itemId: num
 export const updateOrderLine = (
   id: number,
   lineId: number,
-  line: { quantity: number; notes: string; approval?: Approval },
+  line: { quantity: number; notes: string; before: LineBefore; approval?: Approval },
 ) => change(apiClient.put(`/orders/${id}/lines/${lineId}`, line))
 
 export const removeOrderLine = (id: number, lineId: number, approval?: Approval) =>

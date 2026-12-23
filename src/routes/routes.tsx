@@ -7,6 +7,7 @@ import { ShiftPage } from '@/pages/shift/ShiftPage'
 import { StockPage } from '@/pages/stock/StockPage'
 import { ChangePasswordPage } from '@/pages/change-password/ChangePasswordPage'
 import { ErrorPage } from '@/pages/ErrorPage'
+import { LogoutPage } from '@/pages/LogoutPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NewOrderPage } from '@/pages/new-order/NewOrderPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -34,6 +35,10 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      {
+        element: <RequireLogin allowTemporaryPassword />,
+        children: [{ path: '/logout', element: <LogoutPage /> }],
+      },
       {
         element: <RequireLogin />,
         children: [

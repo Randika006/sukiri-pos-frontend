@@ -1,8 +1,9 @@
 import { Form, Formik, type FormikProps, type FormikValues } from 'formik'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { useDialogBusy } from '@/context/dialog-busy'
+import { useFocusOnError } from '@/hooks/useFocusOnError'
 import { showFormError } from '@/lib/form-errors'
 
 type DialogFormProps<Values> = {
@@ -20,6 +21,8 @@ type DialogFormProps<Values> = {
   locked?: boolean
   /** For what cannot be undone: Enter goes to the next box instead of saving */
   enterMovesOn?: boolean
+  /** A box to empty and type again after a failure, such as a password */
+  retype?: keyof Values & string
   children: ReactNode | ((form: FormikProps<Values>) => ReactNode)
 }
 
@@ -34,8 +37,10 @@ export function DialogForm<Values extends FormikValues>({
   destructive = false,
   locked = false,
   enterMovesOn = false,
+  retype,
   children,
 }: DialogFormProps<Values>) {
+  const box = useRef<HTMLFieldSetElement>(null)
   return (
     <Formik
       initialValues={initialValues}
@@ -45,6 +50,9 @@ export function DialogForm<Values extends FormikValues>({
         try {
           await onSubmit(values)
         } catch (error) {
+          if (retype) {
+            await helpers.setFieldValue(retype, '', false)
+          }
           showFormError(error, values, helpers)
         }
       }}
@@ -52,7 +60,8 @@ export function DialogForm<Values extends FormikValues>({
       {(form) => (
         <Form noValidate className="min-w-0 space-y-4" onKeyDown={enterMovesOn ? moveOn : undefined}>
           <ReportBusy busy={form.isSubmitting} />
-          <fieldset disabled={locked || form.isSubmitting} className="min-w-0 space-y-4">
+          <FocusOnError form={box} retype={retype} />
+          <fieldset ref={box} disabled={locked || form.isSubmitting} className="min-w-0 space-y-4">
             {typeof children === 'function' ? children(form) : children}
           </fieldset>
           <ErrorMessage>{form.status}</ErrorMessage>
@@ -68,6 +77,11 @@ export function DialogForm<Values extends FormikValues>({
       )}
     </Formik>
   )
+}
+
+function FocusOnError({ form, retype }: { form: RefObject<HTMLElement | null>; retype?: string }) {
+  useFocusOnError(form, retype)
+  return null
 }
 
 function ReportBusy({ busy }: { busy: boolean }) {

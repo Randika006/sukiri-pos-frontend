@@ -54,7 +54,7 @@ export function StockPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SearchBox label="Search ingredients" value={search} onChange={setSearch} />
+        <SearchBox label="Search stock" value={search} onChange={setSearch} />
         <Button
           variant="outline"
           aria-pressed={onlyLow}
@@ -198,7 +198,7 @@ function IngredientRow({ ingredient, onOpen }: IngredientRowProps) {
     <TableRow className={cn(!active && 'text-muted-foreground', isLow(ingredient) && 'bg-warning/30 hover:bg-warning/50')}>
       <TableCell className="min-w-40 py-3 whitespace-normal">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{name}</span>
+          <span className="font-medium wrap-anywhere">{name}</span>
           <StockBadge ingredient={ingredient} />
         </div>
       </TableCell>

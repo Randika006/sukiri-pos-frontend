@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { toast } from 'sonner'
 import * as api from '@/api/auth'
 import { toApiError } from '@/api/errors'
-import { clearSession, renewSession, setLoginEndedHandler, setUserChangedHandler } from '@/api/session'
+import { clearSession, renewSession, setLoginEndedHandler, setRoleChangedHandler, setUserChangedHandler } from '@/api/session'
 import { AuthContext, type Auth, type AuthState } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -41,8 +41,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         duration: 15_000,
       })
     })
+    setRoleChangedHandler((user) => {
+      queryClient.clear()
+      setState({ status: 'loggedIn', user })
+      toast.info('Your role was changed, so you see different screens now.', { duration: 15_000 })
+    })
     restore()
     return () => {
+      setRoleChangedHandler(() => {})
       setLoginEndedHandler(() => {})
       setUserChangedHandler(() => {})
     }

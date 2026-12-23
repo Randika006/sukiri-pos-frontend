@@ -1,14 +1,18 @@
 import { useFormikContext } from 'formik'
-import { Link } from 'react-router'
+import type { NewPayment } from '@/api/bills'
+import { isAnswerLost } from '@/api/errors'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
 import { FormField } from '@/components/common/FormField'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { Money } from '@/components/common/Money'
+import { ShiftNeeded } from '@/components/order/ShiftNeeded'
+import { isReady } from '@/lib/shift'
 import { Button } from '@/components/ui/button'
 import { usePayOrder } from '@/hooks/useBills'
 import { useSafeRepeat } from '@/hooks/useSafeRepeat'
 import { useCurrentShift } from '@/hooks/useShifts'
+import { markPaidHere } from '@/lib/paid-here'
 import { changeDue, usualNotesFor } from '@/lib/cash'
 import { formatMoney } from '@/lib/money'
 import { formatOrderNumber } from '@/lib/order'
@@ -22,7 +26,6 @@ type Values = { method: PaymentMethod; cashReceived: string; cardReference: stri
 
 export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
   const shift = useCurrentShift()
-  const ready = shift.data?.status === 'OPEN' && !shift.data.overdue
 
   return (
     <AppDialog
@@ -37,24 +40,10 @@ export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
         <LoadError error={shift.error} onRetry={() => shift.refetch()} />
       ) : shift.isPending ? (
         <ListLoading label="Checking your shift…" rows={2} />
-      ) : ready ? (
+      ) : isReady(shift.data) ? (
         <PaymentForm order={order} onClose={onClose} />
       ) : (
-        <div className="space-y-4">
-          <p>
-            {shift.data
-              ? 'Your shift must be closed first. Then open a new one to take payments.'
-              : 'Open a shift before you take a payment, so that the cash in your drawer is counted.'}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button asChild>
-              <Link to="/shift">Go to Shift</Link>
-            </Button>
-          </div>
-        </div>
+        <ShiftNeeded shift={shift.data ?? null} purpose="take a payment" onClose={onClose} />
       )}
     </AppDialog>
   )
@@ -63,6 +52,18 @@ export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
 function PaymentForm({ order, onClose }: PaymentDialogProps) {
   const pay = usePayOrder(order.id)
   const { once, unsure } = useSafeRepeat()
+
+  /** Remembers that this till took the payment, also when the answer is lost. Only then does it give the change. */
+  async function payHere(payment: NewPayment) {
+    markPaidHere(order.id, true)
+    try {
+      return await pay.mutateAsync(payment)
+    } catch (error) {
+      markPaidHere(order.id, isAnswerLost(error))
+      throw error
+    }
+  }
+
   const initialValues: Values = { method: 'CASH', cashReceived: '', cardReference: '' }
 
   return (
@@ -75,7 +76,7 @@ function PaymentForm({ order, onClose }: PaymentDialogProps) {
       onCancel={onClose}
       onSubmit={async ({ method, cashReceived, cardReference }) => {
         await once((requestKey) =>
-          pay.mutateAsync({
+          payHere({
             requestKey,
             method,
             expectedTotal: order.total,

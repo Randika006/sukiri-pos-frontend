@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useOnePress } from '@/hooks/useOnePress'
 import { usePrintBill } from '@/hooks/useBills'
 import { formatOrderNumber } from '@/lib/order'
 import { formatPhone } from '@/lib/phone'
@@ -44,7 +45,7 @@ const typeNames: Record<OrderType, string> = { DINE_IN: 'Dine-in', TAKEAWAY: 'Ta
 export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelProps) {
   const [dialog, setDialog] = useState<OpenDialog>()
   const [sending, setSending] = useState(false)
-  const [sendFailure, setSendFailure] = useState<{ order: Order; message: string }>()
+  const [sendFailure, setSendFailure] = useState<{ order: Order; message?: string; table?: string }>()
   const scroller = useScrollToChange(order)
   const close = () => setDialog(undefined)
   const { orderType, tableRef, customer } = order ?? draft
@@ -63,7 +64,8 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       await editor.send()
       toast.success(`Order ${formatOrderNumber(order.id)} was sent to the kitchen.`)
     } catch (error) {
-      setSendFailure({ order: editor.latest() ?? order, message: describeSendFailure(error) })
+      const table = toApiError(error).problem?.errors?.find(({ field }) => field === 'tableRef')?.message
+      setSendFailure({ order: editor.latest() ?? order, ...(table ? { table } : { message: describeSendFailure(error) }) })
     } finally {
       setSending(false)
     }
@@ -86,11 +88,11 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       className="flex min-w-0 flex-col rounded-xl border bg-card md:self-start till:max-h-full till:overflow-hidden"
     >
       {/* On tills only this part scrolls, so the total and the buttons below it are always in view. */}
-      <div ref={scroller} className="flex min-h-0 flex-col gap-4 p-4 till:overflow-y-auto">
+      <div ref={scroller} className="flex min-h-0 flex-col gap-3 p-4 pt-3 till:overflow-y-auto">
         {order ? (
-          <p className="text-sm">
-            <span className="font-semibold">{typeNames[orderType]} order.</span>{' '}
-            <span className="text-muted-foreground">To change the type, cancel it and start again.</span>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{typeNames[orderType]}.</span> To change it, cancel and start
+            again.
           </p>
         ) : (
           <div role="group" aria-label="Order type" className="grid grid-cols-2 gap-2">
@@ -106,31 +108,35 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
             ))}
           </div>
         )}
-        {orderType === 'DINE_IN' && (
-          <TableField
-            key={tableRef}
-            saved={tableRef ?? ''}
-            onSave={(table) =>
-              order ? editor.saveDetails({ tableRef: table }) : onDraftChange({ ...draft, tableRef: table })
-            }
-          />
-        )}
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            className="min-w-0 flex-1 justify-start"
-            onClick={() => setDialog({ kind: 'customer' })}
-          >
-            <UserRound aria-hidden="true" />
-            <span className="truncate">
-              {customer ? `${customer.name}, ${formatPhone(customer.phone)}` : 'Walk-in customer'}
-            </span>
-          </Button>
-          {customer && <IconButton icon={X} label={`Remove ${customer.name}`} onClick={() => chooseCustomer(null)} />}
+        <div className={cn('grid gap-2', orderType === 'DINE_IN' && !customer && 'grid-cols-2 md:max-lg:grid-cols-1')}>
+          {orderType === 'DINE_IN' && (
+            <TableField
+              key={tableRef}
+              saved={tableRef ?? ''}
+              problem={sendFailure?.order === order ? sendFailure?.table : undefined}
+              onSave={(table) =>
+                order ? editor.saveDetails({ tableRef: table }) : onDraftChange({ ...draft, tableRef: table })
+              }
+            />
+          )}
+          <div className="flex min-w-0 items-center gap-1">
+            <Button
+              variant="outline"
+              className="min-w-0 flex-1 justify-start px-3"
+              onClick={() => setDialog({ kind: 'customer' })}
+            >
+              <UserRound aria-hidden="true" />
+              <span className="truncate">{customer ? `${customer.name}, ${formatPhone(customer.phone)}` : 'Walk-in'}</span>{' '}
+              {!customer && <span className="sr-only">customer</span>}
+            </Button>
+            {customer && (
+              <IconButton icon={X} label={`Remove ${customer.name}`} onClick={() => chooseCustomer(null)} />
+            )}
+          </div>
         </div>
 
         {!order || order.lines.length === 0 ? (
-          <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
+          editor.adding.length === 0 && <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
         ) : (
           <ul aria-label="Items in the order" className="divide-y border-y">
             {order.lines.map((line) => (
@@ -143,9 +149,11 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
             ))}
           </ul>
         )}
-        {!order && <OpenOrders />}
+        {editor.adding.length > 0 && <Adding names={editor.adding} />}
+        {!order && editor.adding.length === 0 && <OpenOrders />}
         {order && (
           <>
+            <OrderTotals order={order} withTotal={false} />
             <BillSection orderId={order.id} />
             <KitchenTickets orderId={order.id} />
           </>
@@ -154,7 +162,9 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
 
       {order && (
         <div className="flex shrink-0 flex-col gap-2 border-t p-4 pt-3">
-          <OrderTotals order={order} />
+          <p className="flex items-baseline justify-between gap-4 text-lg font-semibold">
+            Total <Money amount={order.total} className="text-xl" />
+          </p>
           {/* A failure is about the order as it was. Any change to it may have solved the problem. */}
           {sendFailure?.order === order && <ErrorMessage>{sendFailure.message}</ErrorMessage>}
           {toSend > 0 && (
@@ -210,7 +220,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         />
       )}
       {dialog?.kind === 'line' && chosenLine && (
-        <LineDialog line={chosenLine} onSave={(changes) => editor.saveLine(chosenLine.id, changes)} onClose={close} />
+        <LineDialog line={chosenLine} onSave={(changes, before) => editor.saveLine(chosenLine.id, changes, before)} onClose={close} />
       )}
       {dialog?.kind === 'payment' && order && <PaymentDialog order={order} onClose={close} />}
       {dialog?.kind === 'cancelLine' && chosenLine && (
@@ -281,8 +291,23 @@ function useScrollToChange(order: Order | undefined) {
   return scroller
 }
 
+/** Shown only when saving takes a moment, so that nobody taps again. The taps are already counted. */
+function Adding({ names }: { names: string[] }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 400)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <p role="status" className="min-h-5 text-sm text-muted-foreground">
+      {slow && `Adding ${[...new Set(names)].map((name) => `${names.filter((n) => n === name).length} × ${name}`).join(', ')}…`}
+    </p>
+  )
+}
+
 function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void }) {
   const printBill = usePrintBill(orderId)
+  const { busy, once } = useOnePress()
   const [previewing, setPreviewing] = useState(false)
   return (
     <div className="grid grid-cols-[1fr_auto] gap-x-1 gap-y-2">
@@ -292,10 +317,15 @@ function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void })
       </Button>
       <Button
         variant="outline"
-        disabled={printBill.isPending}
+        disabled={busy}
         onClick={() =>
-          printBill.mutate(undefined, {
-            onError: (error) => toast.error(`The bill was not printed. ${toApiError(error).message}`),
+          once(async () => {
+            try {
+              await printBill.mutateAsync()
+              toast.success('The bill was sent to the printer.')
+            } catch (error) {
+              toast.error(`The bill was not printed. ${toApiError(error).message}`)
+            }
           })
         }
       >
@@ -319,10 +349,25 @@ function describeSendFailure(error: unknown): string {
 }
 
 /** Saved when the cashier leaves the box or presses Enter */
-function TableField({ saved, onSave }: { saved: string; onSave: (table: string) => void | Promise<boolean> }) {
+type TableFieldProps = {
+  saved: string
+  /** Why the order was not sent. The box is then shown and selected. */
+  problem?: string
+  onSave: (table: string) => void | Promise<boolean>
+}
+
+function TableField({ saved, problem, onSave }: TableFieldProps) {
+  const box = useRef<HTMLInputElement>(null)
   const id = useId()
   const [value, setValue] = useState(saved)
-  const [error, setError] = useState<string>()
+  const [typingError, setError] = useState<string>()
+  const error = typingError ?? problem
+
+  useEffect(() => {
+    if (problem) {
+      box.current?.focus()
+    }
+  }, [problem])
 
   async function save() {
     const table = value.trim()
@@ -340,19 +385,25 @@ function TableField({ saved, onSave }: { saved: string; onSave: (table: string) 
   }
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>Table</Label>
-      <Input
-        id={id}
-        value={value}
-        placeholder="Number or name"
-        autoComplete="off"
-        aria-invalid={Boolean(error)}
-        aria-describedby={error && `${id}-error`}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={save}
-        onKeyDown={(event) => event.key === 'Enter' && save()}
-      />
+    <div className="min-w-0 space-y-1">
+      <div className="relative">
+        <Label htmlFor={id} className="absolute inset-y-0 left-3 text-muted-foreground">
+          Table
+        </Label>
+        <Input
+          ref={box}
+          id={id}
+          className="pl-15"
+          value={value}
+          placeholder="Name"
+          autoComplete="off"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error && `${id}-error`}
+          onChange={(event) => setValue(event.target.value)}
+          onBlur={save}
+          onKeyDown={(event) => event.key === 'Enter' && save()}
+        />
+      </div>
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}
@@ -372,7 +423,7 @@ function LineRow({ line, editor, onOpen }: LineRowProps) {
   const pending = line.status === 'PENDING'
   const cancelled = line.status === 'CANCELLED'
   return (
-    <li data-line={line.id} className="space-y-1 py-3">
+    <li data-line={line.id} className="py-1.5">
       <div className="flex justify-between gap-3">
         <span className={cn('font-medium wrap-anywhere', cancelled && 'text-muted-foreground line-through')}>
           {line.itemName}
@@ -382,19 +433,15 @@ function LineRow({ line, editor, onOpen }: LineRowProps) {
           className={cn('font-medium', cancelled && 'text-muted-foreground line-through')}
         />
       </div>
-      <p className="text-sm text-muted-foreground">
-        {!pending && `${line.quantity} × `}
-        <Money amount={line.unitPrice} /> each
-      </p>
       {line.notes && <p className="text-sm wrap-anywhere">Note: {line.notes}</p>}
       {line.discount && (
         <p className="text-sm">
           Discount <Money amount={line.discount.amount} />
         </p>
       )}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         {pending ? (
-          <div className="flex items-center">
+          <div className="-ml-3 flex items-center">
             <IconButton
               icon={Minus}
               label={`One less ${line.itemName}`}
@@ -412,7 +459,12 @@ function LineRow({ line, editor, onOpen }: LineRowProps) {
             />
           </div>
         ) : (
-          <Badge variant={cancelled ? 'outline' : 'secondary'}>{cancelled ? 'Cancelled' : 'Sent'}</Badge>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span>
+              {line.quantity} × <Money amount={line.unitPrice} />
+            </span>
+            <Badge variant={cancelled ? 'outline' : 'secondary'}>{cancelled ? 'Cancelled' : 'Sent'}</Badge>
+          </p>
         )}
         <div className="flex">
           {pending && (
