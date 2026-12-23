@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/api/orders'
-import { isAnswerLost, toApiError } from '@/api/errors'
+import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import { useApproval } from '@/hooks/useApproval'
 import { readOrder, reloadOrder, storeOrder, useOrder } from '@/hooks/useOrders'
 import { ingredientsKey } from '@/hooks/useStock'
@@ -26,8 +26,12 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
   const orderId = useRef(savedId)
   /** A new order whose answer was lost. It may exist, so it is asked for again before anything else. */
   const unanswered = useRef<api.NewOrder>(undefined)
-  /** Kept until it is certain whether the ticket was issued, so that pressing Send again cannot issue a second one */
-  const sendKey = useRef<string>(undefined)
+  /**
+   * Kept until it is certain whether the ticket was issued, so that pressing Send again cannot issue a second one.
+   * It is only for these lines: with any others, the server would take the new ones for the earlier ticket.
+   */
+  const unansweredSend = useRef<{ requestKey: string; lines: string }>(undefined)
+  const failedChanges = useRef(0)
   const onScreen = useRef(false)
 
   useEffect(() => {
@@ -37,20 +41,30 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
     }
   }, [])
 
-  const { mutate, mutateAsync, isPending } = useMutation({
+  const { mutateAsync, isPending } = useMutation({
     scope: { id: 'order' },
     mutationFn: (change: () => Promise<Order>) => change(),
     onSuccess: (order) => storeOrder(queryClient, order),
     onError: () => {
+      failedChanges.current++
       if (orderId.current !== undefined) {
         void reloadOrder(queryClient, orderId.current)
       }
     },
   })
 
-  /** For changes made with one tap. Dialogs show a failure themselves. */
-  const run = (change: () => Promise<Order>) =>
-    mutate(change, { onError: (error) => toast.error(toApiError(error).message) })
+  /** For changes made with one tap. Dialogs show a failure themselves. Returns whether it was saved. */
+  async function run(change: () => Promise<Order>): Promise<boolean> {
+    try {
+      await mutateAsync(change)
+      return true
+    } catch (error) {
+      const { message } = toApiError(error)
+      // The same message is shown once, however many taps failed.
+      toast.error(message, { id: message })
+      return false
+    }
+  }
 
   function current(): Order {
     const order = orderId.current === undefined ? undefined : readOrder(queryClient, orderId.current)
@@ -94,15 +108,22 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
   }
 
   async function send(): Promise<Order> {
-    sendKey.current ??= crypto.randomUUID()
+    const order = current()
+    const lines = order.lines
+      .filter(({ status }) => status === 'PENDING')
+      .map(({ id }) => id)
+      .join()
+    const requestKey =
+      unansweredSend.current?.lines === lines ? unansweredSend.current.requestKey : crypto.randomUUID()
+    unansweredSend.current = { requestKey, lines }
     try {
-      const sent = await api.sendOrder(current().id, sendKey.current)
-      sendKey.current = undefined
+      const sent = await api.sendOrder(order.id, requestKey)
+      unansweredSend.current = undefined
       void queryClient.invalidateQueries({ queryKey: ingredientsKey })
       return sent
     } catch (error) {
       if (!isAnswerLost(error)) {
-        sendKey.current = undefined
+        unansweredSend.current = undefined
       }
       throw error
     }
@@ -140,7 +161,21 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
           customerId: chosen?.id ?? null,
         })
       }),
-    send: () => mutateAsync(send),
+    /** Waits for the changes made before it. If one of them fails, the kitchen must not get the order as it was. */
+    send: () => {
+      const failedBefore = failedChanges.current
+      return mutateAsync(() => {
+        if (failedChanges.current > failedBefore) {
+          throw new ApiError(
+            'CHANGE_NOT_SAVED',
+            'Not sent, because a change before it was not saved. Check the order, then send it again.',
+          )
+        }
+        return send()
+      })
+    },
+    /** The order as it is now, which may be newer than the one on screen */
+    latest: () => (orderId.current === undefined ? undefined : readOrder(queryClient, orderId.current)),
     cancelLine: (lineId: number, reason: string) =>
       mutateAsync(() => withApproval((approval) => api.cancelOrderLine(current().id, lineId, reason, approval))),
     cancel: (reason: string) =>
