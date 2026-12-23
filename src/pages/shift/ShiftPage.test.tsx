@@ -128,9 +128,14 @@ describe('Shift screen', () => {
     await userEvent.type(count.getByLabelText('Rs. 1,000'), '4')
     expect(count.getByLabelText('Counted cash')).toHaveValue('9000.00')
     await userEvent.click(count.getByRole('button', { name: 'Save count' }))
+    const confirm = within(await screen.findByRole('alertdialog', { name: 'Save a count of Rs. 9,000.00?' }))
+    expect(sent).toHaveLength(0)
+    await userEvent.click(confirm.getByRole('button', { name: 'Save count' }))
 
     const difference = within(await screen.findByRole('dialog', { name: 'The count does not match' }))
     expect(difference.getByLabelText('Shift figures')).toHaveTextContent('Expected cashRs. 9,055.98')
+    // The button that had the focus is gone. The keyboard must stay in the dialog, not go to the page behind it.
+    await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
     expect(difference.getByLabelText('Shift figures')).toHaveTextContent('DifferenceRs. 55.98 short')
     expect(difference.queryByText('Enter the reason.')).not.toBeInTheDocument()
     await userEvent.type(difference.getByLabelText('Reason for the difference'), 'Wrong change')
@@ -142,6 +147,80 @@ describe('Shift screen', () => {
     await userEvent.click(result.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('You have no open shift')).toBeInTheDocument()
     expect(sent).toEqual([{ countedCash: '9000.00' }, { reason: 'Wrong change' }])
+  })
+
+  it('saves the count only with Save count, never with Enter', async () => {
+    const { calls } = shiftServer(testShift())
+    openApp('/shift')
+
+    await tap('Count and close')
+    const count = within(await screen.findByRole('dialog', { name: 'Count the drawer of Nimal' }))
+    await userEvent.type(count.getByLabelText('Rs. 5,000'), '2{Enter}')
+    expect(count.getByLabelText('Rs. 2,000')).toHaveFocus()
+    await userEvent.type(count.getByLabelText('Rs. 1'), '3{Enter}')
+    expect(count.getByLabelText('Counted cash')).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(count.getByRole('button', { name: 'Save count' })).toHaveFocus()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    // The question starts on the safe answer, so even more Enters save nothing.
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('alertdialog', { name: 'Save a count of Rs. 10,003.00?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Count again' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(count.getByLabelText('Rs. 5,000')).toHaveValue('2')
+    expect(calls).not.toContain('POST /shifts/3/close')
+  })
+
+  it('keeps the cash dialog and its key when the whole connection is lost', async () => {
+    const { handlers, reply } = shiftServer(testShift())
+    const loading = handlers['GET /shifts/current']
+    const keys: string[] = []
+    const lost = () => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK')
+    }
+    handlers['POST /shifts/3/movements'] = ({ body }) => {
+      keys.push((body as { requestKey: string }).requestKey)
+      return keys.length === 1 ? lost() : reply(testShift())
+    }
+    openApp('/shift')
+
+    await tap('Cash out')
+    await userEvent.type(screen.getByLabelText('Amount'), '500')
+    await userEvent.type(screen.getByLabelText('Reason'), 'Bought gas')
+    handlers['GET /shifts/current'] = lost
+    await tap('Record cash out')
+    expect(await screen.findByRole('alert')).toHaveTextContent('counted only once')
+    handlers['GET /shifts/current'] = loading
+    await tap('Try again')
+
+    expect(await screen.findByText('Rs. 500.00 taken out.')).toBeInTheDocument()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('keeps a dialog open while it saves', async () => {
+    const { handlers, reply } = shiftServer(testShift())
+    let answer = () => {}
+    handlers['POST /shifts/3/movements'] = async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return reply(testShift())
+    }
+    openApp('/shift')
+
+    await tap('Cash in')
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Amount'), '500')
+    await userEvent.type(screen.getByLabelText('Reason'), 'Change')
+    await tap('Record cash in')
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Put cash in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+
+    answer()
+    expect(await screen.findByText('Rs. 500.00 put in.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('goes on where closing stopped', async () => {

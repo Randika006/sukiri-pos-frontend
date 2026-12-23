@@ -16,6 +16,7 @@ type ConfirmDialogProps = {
   /** What will happen */
   description: string
   confirmLabel: string
+  cancelLabel?: string
   pendingLabel: string
   /** Close the dialog here when done. A failure thrown here is shown in the dialog. */
   onConfirm: () => Promise<void>
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Cancel',
   pendingLabel,
   onConfirm,
   onClose,
@@ -53,7 +55,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <ErrorMessage>{error}</ErrorMessage>
         <div className="flex justify-end gap-2">
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <Button variant="destructive" disabled={pending} onClick={confirm}>
             {pending ? pendingLabel : confirmLabel}
           </Button>
