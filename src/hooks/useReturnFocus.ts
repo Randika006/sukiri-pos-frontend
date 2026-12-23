@@ -9,10 +9,16 @@ export function useReturnFocus() {
 
   return (event: Event) => {
     event.preventDefault()
-    // The button may be gone, for example because its row was removed.
-    const target = openedFrom?.isConnected ? openedFrom : document.getElementById('main')
+    // The button may be gone, for example because its row was removed, or still be disabled.
+    const usable = openedFrom?.isConnected && openedFrom !== document.body && !openedFrom.matches(':disabled')
+    const target = usable ? openedFrom : (openDialog() ?? document.getElementById('main'))
     if (target instanceof HTMLElement) {
       target.focus()
     }
   }
+}
+
+/** The topmost dialog that stays open, when one on top of it closes */
+function openDialog() {
+  return [...document.querySelectorAll('[role=dialog][data-state=open]')].at(-1)
 }

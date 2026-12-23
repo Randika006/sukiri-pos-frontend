@@ -15,7 +15,7 @@ export function Menu({ onChoose }: { onChoose: (item: Item) => void }) {
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState<number>()
 
-  if (menu.isError) {
+  if (menu.isLoadingError) {
     return <LoadError error={menu.error} onRetry={() => menu.refetch()} />
   }
   if (!menu.data) {

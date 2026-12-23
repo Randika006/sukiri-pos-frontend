@@ -136,4 +136,40 @@ describe('Voiding a paid order', () => {
     expect(await screen.findByRole('heading', { name: 'Order 000123 was voided' })).toBeInTheDocument()
     expect(keys[1]).toBe(keys[0])
   })
+
+  it('says that it may be voided when the answer to the approved void was lost', async () => {
+    const { handlers, sent } = voidServer()
+    const working = handlers['POST /orders/123/void']
+    let tries = 0
+    handlers['POST /orders/123/void'] = (request) => {
+      const { approval } = request.body as OrderVoid
+      if (approval && ++tries === 1) {
+        // It is voided, but the till never hears of it.
+        void working(request)
+        throw new AxiosError('Network Error', 'ERR_NETWORK')
+      }
+      return approval ? problem(403, 'APPROVAL_REJECTED', 'Not approved.') : working(request)
+    }
+    openApp('/new-order?order=123')
+
+    await tap('Void order')
+    await userEvent.type(screen.getByLabelText('Reason'), 'Wrong order')
+    await tap('Void the order')
+    await approve()
+    const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
+    expect(await approval.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    // A refusal of the second try says nothing about the first.
+    await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
+    expect(await approval.findByText('Not approved.')).toBeInTheDocument()
+    await userEvent.click(approval.getByRole('button', { name: 'Cancel' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Void order 000123?' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('may or may not have been saved')
+    expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByRole('heading', { name: 'Order 000123 was voided' })).toBeInTheDocument()
+    expect(await screen.findByText('Give back in cash')).toHaveTextContent('Rs. 1,770.00')
+    expect(new Set(sent.map(({ requestKey }) => requestKey)).size).toBe(1)
+  })
 })

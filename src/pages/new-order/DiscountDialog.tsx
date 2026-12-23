@@ -55,6 +55,7 @@ export function DiscountDialog({ title, discount, onSave, onClose }: DiscountDia
           : 'It is taken off before service charge and VAT.'
       }
       onClose={onClose}
+      busy={removing}
     >
       <DialogForm
         initialValues={initialValues}

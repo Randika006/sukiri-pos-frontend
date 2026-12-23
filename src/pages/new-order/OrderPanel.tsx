@@ -41,6 +41,7 @@ const typeNames: Record<OrderType, string> = { DINE_IN: 'Dine-in', TAKEAWAY: 'Ta
 
 export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelProps) {
   const [dialog, setDialog] = useState<OpenDialog>()
+  const [sending, setSending] = useState(false)
   const [sendFailure, setSendFailure] = useState<{ order: Order; message: string }>()
   const close = () => setDialog(undefined)
   const { orderType, tableRef, customer } = order ?? draft
@@ -54,11 +55,14 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
 
   async function send(order: Order) {
     setSendFailure(undefined)
+    setSending(true)
     try {
       await editor.send()
       toast.success(`Order ${formatOrderNumber(order.id)} was sent to the kitchen.`)
     } catch (error) {
-      setSendFailure({ order, message: describeSendFailure(error) })
+      setSendFailure({ order: editor.latest() ?? order, message: describeSendFailure(error) })
+    } finally {
+      setSending(false)
     }
   }
 
@@ -130,9 +134,14 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
           {/* A failure is about the order as it was. Any change to it may have solved the problem. */}
           {sendFailure?.order === order && <ErrorMessage>{sendFailure.message}</ErrorMessage>}
           {toSend > 0 && (
-            <Button size="lg" disabled={editor.isPending} onClick={() => send(order)}>
+            // Not disabled by other changes: leaving the table box saves it, and that must not swallow this tap.
+            <Button size="lg" disabled={sending} onClick={() => send(order)}>
               <ChefHat aria-hidden="true" />
-              {order.status === 'DRAFT' ? 'Send to kitchen' : `Send ${toSend} more to kitchen`}
+              {sending
+                ? 'Sending…'
+                : order.status === 'DRAFT'
+                  ? 'Send to kitchen'
+                  : `Send ${toSend} more to kitchen`}
             </Button>
           )}
           {canBill && <BillButtons orderId={order.id} onPay={() => setDialog({ kind: 'payment' })} />}
@@ -246,12 +255,12 @@ function describeSendFailure(error: unknown): string {
 }
 
 /** Saved when the cashier leaves the box or presses Enter */
-function TableField({ saved, onSave }: { saved: string; onSave: (table: string) => void }) {
+function TableField({ saved, onSave }: { saved: string; onSave: (table: string) => void | Promise<boolean> }) {
   const id = useId()
   const [value, setValue] = useState(saved)
   const [error, setError] = useState<string>()
 
-  function save() {
+  async function save() {
     const table = value.trim()
     try {
       tableSchema.validateSync(table)
@@ -260,8 +269,9 @@ function TableField({ saved, onSave }: { saved: string; onSave: (table: string) 
       return
     }
     setError(undefined)
-    if (table !== saved) {
-      onSave(table)
+    if (table !== saved && (await onSave(table)) === false) {
+      // Show the table that a ticket would have, unless something else was typed meanwhile.
+      setValue((typed) => (typed.trim() === table ? saved : typed))
     }
   }
 

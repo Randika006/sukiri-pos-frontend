@@ -33,7 +33,7 @@ export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
       <p className="flex items-baseline justify-between gap-4 text-lg font-semibold">
         Total <Money amount={order.total} className="text-2xl" />
       </p>
-      {shift.isError ? (
+      {shift.isLoadingError ? (
         <LoadError error={shift.error} onRetry={() => shift.refetch()} />
       ) : shift.isPending ? (
         <ListLoading label="Checking your shift…" rows={2} />

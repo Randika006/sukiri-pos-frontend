@@ -34,8 +34,11 @@ function useMoneyChange<Input>(orderId: number, change: (input: Input) => Promis
       storeOrder(queryClient, order)
       void queryClient.invalidateQueries({ queryKey: shiftsKey })
     },
-    // Another till may have changed or paid it.
-    onError: () => reloadOrder(queryClient, orderId),
+    // Another till may have changed or paid it, or the answer was lost.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: shiftsKey })
+      return reloadOrder(queryClient, orderId)
+    },
   })
 }
 

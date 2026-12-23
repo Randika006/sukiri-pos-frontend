@@ -32,7 +32,7 @@ export function RecipeDialog({ item, onClose }: RecipeDialogProps) {
       onClose={onClose}
       className="sm:max-w-xl"
     >
-      {recipe.isError ? (
+      {recipe.isLoadingError ? (
         <LoadError error={recipe.error} onRetry={() => recipe.refetch()} />
       ) : ingredients.isLoadingError ? (
         <LoadError error={ingredients.error} onRetry={() => ingredients.refetch()} />

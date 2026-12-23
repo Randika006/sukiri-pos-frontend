@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError, toApiError } from '@/api/errors'
+import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import { ApprovalDialog } from '@/components/common/ApprovalDialog'
 import type { Approval } from '@/types/order'
 
@@ -28,19 +28,36 @@ export function useApproval(): {
         throw failure
       }
       return new Promise<Result>((resolve, reject) => {
+        /** An approved try got no answer, so the change may have been saved */
+        let unsure = false
         refuse.current = () => {
           refuse.current = undefined
           setWaiting(undefined)
-          reject(new ApiError('NOT_APPROVED', 'Nothing was changed, because no admin approved it.'))
+          reject(
+            unsure
+              ? new ApiError(
+                  'NETWORK_ERROR',
+                  'The connection was lost, so this may or may not have been saved. Check the order before you try again.',
+                )
+              : new ApiError('NOT_APPROVED', 'Nothing was changed, because no admin approved it.'),
+          )
         }
         setWaiting({
           message: failure.message,
           // A wrong password is shown in the dialog, which stays open for another try.
           approve: async (approval) => {
-            const result = await action(approval)
-            refuse.current = undefined
-            setWaiting(undefined)
-            resolve(result)
+            const before = unsure
+            unsure = true
+            try {
+              const result = await action(approval)
+              refuse.current = undefined
+              setWaiting(undefined)
+              resolve(result)
+            } catch (error) {
+              // A refusal is about this try only. An earlier one may still have been saved.
+              unsure = before || isAnswerLost(error)
+              throw error
+            }
           },
           refuse: refuse.current,
         })
