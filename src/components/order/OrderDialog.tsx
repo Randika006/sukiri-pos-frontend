@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AppDialog } from '@/components/common/AppDialog'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { Money } from '@/components/common/Money'
@@ -5,14 +6,24 @@ import { BillSection } from '@/components/order/BillSection'
 import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { OrderTotals } from '@/components/order/OrderTotals'
+import { VoidDialog } from '@/components/order/VoidDialog'
+import { VoidOrder } from '@/components/order/VoidOrder'
+import { useBill } from '@/hooks/useBills'
 import { useOrder } from '@/hooks/useOrders'
 import { formatDateTime } from '@/lib/date'
 import { formatOrderNumber, orderPlace } from '@/lib/order'
 import { cn } from '@/lib/utils'
+import type { Payment } from '@/types/bill'
 
-/** Shows one order without changing it */
+/** Shows one order. The only change it offers is a void. */
 export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
   const { data: order, isError, error, refetch } = useOrder(orderId)
+  const [voiding, setVoiding] = useState<Payment>()
+  const payment = useBill(orderId).data?.payment
+
+  if (voiding) {
+    return <VoidDialog orderId={orderId} payment={voiding} onClose={() => setVoiding(undefined)} />
+  }
 
   return (
     <AppDialog
@@ -57,6 +68,7 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
           <OrderTotals order={order} />
           <BillSection orderId={order.id} />
           <KitchenTickets orderId={order.id} />
+          <VoidOrder order={order} onVoid={() => setVoiding(payment ?? undefined)} />
         </div>
       )}
     </AppDialog>

@@ -14,6 +14,16 @@ export type Payment = {
   paidAt: string
 }
 
+/** What staff give back by hand */
+export type Refund = {
+  method: PaymentMethod
+  amount: string
+  reason: string
+  voidedBy: string
+  approvedBy: string
+  voidedAt: string
+}
+
 export type Bill = {
   number: number
   /** The order changed since the bill was last printed */
@@ -21,4 +31,6 @@ export type Bill = {
   lastPrint: PrintJob
   /** Null until the order is paid */
   payment: Payment | null
+  /** Null unless the order was voided */
+  refund: Refund | null
 }

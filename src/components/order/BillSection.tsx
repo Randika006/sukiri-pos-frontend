@@ -4,7 +4,7 @@ import { PrintRow } from '@/components/common/PrintRow'
 import { useBill, usePrintBill } from '@/hooks/useBills'
 import { formatDateTime } from '@/lib/date'
 import { formatOrderNumber } from '@/lib/order'
-import type { Payment } from '@/types/bill'
+import type { Payment, Refund } from '@/types/bill'
 
 /** How an order was paid, and its bill. Shows nothing until there is a bill. */
 export function BillSection({ orderId }: { orderId: number }) {
@@ -17,11 +17,12 @@ export function BillSection({ orderId }: { orderId: number }) {
   if (!bill.data) {
     return null
   }
-  const { number, outdated, lastPrint, payment } = bill.data
+  const { number, outdated, lastPrint, payment, refund } = bill.data
   return (
     <section aria-label="Bill" className="space-y-2">
       <h2 className="font-semibold">Bill</h2>
       {payment && <PaymentDetails payment={payment} />}
+      {refund && <RefundDetails refund={refund} />}
       <PrintRow
         title={`Bill ${formatOrderNumber(number)}`}
         name={`bill ${formatOrderNumber(number)}`}
@@ -47,6 +48,20 @@ function PaymentDetails({ payment }: { payment: Payment }) {
         </p>
       )}
       {payment.cardReference && <p className="text-muted-foreground">Card reference: {payment.cardReference}</p>}
+    </div>
+  )
+}
+
+function RefundDetails({ refund }: { refund: Refund }) {
+  return (
+    <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+      <p className="font-medium">
+        Voided. Refund due: <Money amount={refund.amount} /> {refund.method === 'CASH' ? 'in cash' : 'on the card'}
+      </p>
+      <p className="text-muted-foreground">
+        {formatDateTime(refund.voidedAt)}, by {refund.voidedBy}, approved by {refund.approvedBy}
+      </p>
+      <p className="wrap-anywhere">Reason: {refund.reason}</p>
     </div>
   )
 }

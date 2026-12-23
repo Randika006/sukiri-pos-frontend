@@ -42,7 +42,7 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
       </section>
     )
   }
-  if (order?.status === 'PAID') {
+  if (order?.status === 'PAID' || order?.status === 'VOIDED') {
     return <PaidOrder order={order} next={<StartAnother />} />
   }
   if (order && !isOpen(order.status)) {

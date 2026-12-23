@@ -25,6 +25,7 @@ export type ShiftResult = {
   difference: string
   differenceReason: string | null
   cardSales: string
+  cardRefunds: string
 }
 
 export type Shift = {

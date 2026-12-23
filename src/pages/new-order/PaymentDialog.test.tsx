@@ -15,6 +15,7 @@ const bill = (heading: string, changes: Partial<Bill> = {}): Bill => ({
   outdated: false,
   lastPrint: { id: 1, status: 'PRINTED', heading, error: null, content: `${heading}\n` },
   payment: null,
+  refund: null,
   ...changes,
 })
 
