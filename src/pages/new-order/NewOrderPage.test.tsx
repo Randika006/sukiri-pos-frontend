@@ -111,7 +111,8 @@ describe('New order screen', () => {
     await waitFor(() => expect(order().lines).toHaveLength(2))
     expect(order().lines[0].quantity).toBe(3)
     expect(calls.filter((call) => call === 'POST /orders')).toHaveLength(1)
-    expect(screen.getByLabelText('Quantity of Chicken Kottu')).toHaveTextContent('3')
+    // The server has the last tap a moment before the screen shows its answer.
+    await waitFor(() => expect(screen.getByLabelText('Quantity of Chicken Kottu')).toHaveTextContent('3'))
   })
 
   it('does not start a second order when the first answer was lost', async () => {
