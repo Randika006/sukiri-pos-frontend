@@ -6,7 +6,7 @@ export const unitSymbols: Record<Unit, string> = { GRAM: 'g', MILLILITRE: 'ml', 
 const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/
 
 /** Reads "-1.5" as whole steps of 1/10^places, so that no floating-point number is involved. */
-function toSteps(value: string, places: number): bigint {
+export function toSteps(value: string, places: number): bigint {
   const match = DECIMAL.exec(value)
   if (!match || (match[3] ?? '').length > places) {
     throw new Error(`Not a number with up to ${places} decimals: "${value}"`)
@@ -16,7 +16,7 @@ function toSteps(value: string, places: number): bigint {
   return sign ? -steps : steps
 }
 
-function fromSteps(steps: bigint, places: number): string {
+export function fromSteps(steps: bigint, places: number): string {
   const digits = (steps < 0n ? -steps : steps).toString().padStart(places + 1, '0')
   return `${steps < 0n ? '-' : ''}${digits.slice(0, -places)}.${digits.slice(-places)}`
 }
