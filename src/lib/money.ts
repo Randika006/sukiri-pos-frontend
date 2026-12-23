@@ -13,3 +13,8 @@ export function formatMoney(amount: string): string {
   const grouped = rupees.replace(/\B(?=(\d{3})+$)/g, ',')
   return `${sign}Rs. ${grouped}.${cents.padEnd(2, '0')}`
 }
+
+/** Something taken off, such as "-390.00". Zero stays as it is. */
+export function negative(amount: string): string {
+  return /^0+(\.0+)?$/.test(amount) ? amount : `-${amount}`
+}

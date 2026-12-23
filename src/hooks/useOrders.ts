@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-qu
 import * as api from '@/api/orders'
 import type { Order } from '@/types/order'
 import { kotsKey } from './useKots'
+import { ingredientsKey } from './useStock'
 
 const orderKey = (id: number | undefined) => ['order', id]
 const ordersKey = ['orders']
@@ -34,6 +35,8 @@ export function readOrder(queryClient: QueryClient, id: number): Order | undefin
 export function storeOrder(queryClient: QueryClient, order: Order) {
   queryClient.setQueryData(orderKey(order.id), order)
   void queryClient.invalidateQueries({ queryKey: ordersKey })
+  // Sending to the kitchen uses stock.
+  void queryClient.invalidateQueries({ queryKey: ingredientsKey })
   void queryClient.invalidateQueries({ queryKey: [...kotsKey, order.id] })
   void queryClient.invalidateQueries({ queryKey: ['bills', order.id] })
   void queryClient.invalidateQueries({ queryKey: ['taxInvoices', order.id] })

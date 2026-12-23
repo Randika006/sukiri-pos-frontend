@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from './money'
+import { formatMoney, negative } from './money'
 
 describe('formatMoney', () => {
   it.each([
@@ -17,4 +17,9 @@ describe('formatMoney', () => {
   it.each(['', 'abc', '1,200.00', '1.234', '1e3'])('rejects "%s"', (amount) => {
     expect(() => formatMoney(amount)).toThrow('Not a money amount')
   })
+})
+
+it('shows what is taken off as negative, but not zero', () => {
+  expect(negative('390.00')).toBe('-390.00')
+  expect(negative('0.00')).toBe('0.00')
 })
