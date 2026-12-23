@@ -9,6 +9,10 @@ function decimal(wholeDigits: number, decimals: number, hint: string) {
 
 export const money = () => decimal(10, 2, 'Enter an amount in rupees such as 1200 or 1200.50, without commas or a minus sign.')
 
+/** For a drawer: far more than one holds, and what the server accepts */
+export const cash = () =>
+  money().test('most', 'Enter at most Rs. 99,999,999.99.', (value) => !value || value.trim().split('.')[0].length <= 8)
+
 export const quantity = () => decimal(11, 3, 'Enter a number such as 1500 or 0.5, without commas or a minus sign.')
 
 export const percent = () => {

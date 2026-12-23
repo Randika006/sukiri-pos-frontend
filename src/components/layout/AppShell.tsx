@@ -6,6 +6,7 @@ import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { useAuth, useCurrentUser } from '@/context/auth-context'
+import { useOnline } from '@/hooks/useOnline'
 import { cn } from '@/lib/utils'
 import { screensFor } from '@/routes/navigation'
 
@@ -21,6 +22,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 /** Navigation beside the page on tills and tablets, and above it on narrow screens */
 export function AppShell() {
   const user = useCurrentUser()
+  const online = useOnline()
   const { logout } = useAuth()
   /** On a phone the screens are behind a button. Everywhere else they are always shown. */
   const [menuOpen, setMenuOpen] = useState(false)
@@ -106,6 +108,9 @@ export function AppShell() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
+        {!online && (
+          <ErrorMessage>This till has no network. Nothing can be saved, sent or paid until it is back.</ErrorMessage>
+        )}
         <ErrorMessage>{logoutError}</ErrorMessage>
         {/* A page never keeps what another user typed or opened. */}
         <Fragment key={user.id}>
