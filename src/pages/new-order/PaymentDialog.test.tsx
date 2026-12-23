@@ -72,6 +72,16 @@ describe('Bill and payment', () => {
     expect(within(await screen.findByRole('dialog')).getByText('UNPAID')).toBeInTheDocument()
   })
 
+  it('previews the bill without printing it', async () => {
+    const { calls, handlers } = billingServer()
+    handlers['GET /orders/123/bill/preview'] = () => ({ status: 200, data: { content: 'Bill: (not printed yet)\n' } })
+    openApp('/new-order?order=123')
+
+    await tap('Preview the bill')
+    expect(await within(await screen.findByRole('dialog', { name: 'Bill' })).findByText(/not printed yet/)).toBeInTheDocument()
+    expect(calls).not.toContain('POST /orders/123/bill/print')
+  })
+
   it('takes cash and shows the change to give', async () => {
     const { payments } = billingServer()
     openApp('/new-order?order=123')

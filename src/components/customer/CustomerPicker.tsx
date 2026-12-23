@@ -9,10 +9,16 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { formatPhone } from '@/lib/phone'
 import type { OrderCustomer } from '@/types/order'
 
-type CustomerPickerProps = { onChoose: (customer: OrderCustomer) => void; onClose: () => void }
+type CustomerPickerProps = {
+  description: string
+  /** Offers to add a customer who is not found (CUS-03) */
+  canAdd?: boolean
+  onChoose: (customer: OrderCustomer) => void
+  onClose: () => void
+}
 
-/** Finds or adds a customer without leaving the order (CUS-03). */
-export function CustomerPicker({ onChoose, onClose }: CustomerPickerProps) {
+/** Finds a customer without leaving the page. */
+export function CustomerPicker({ description, canAdd = false, onChoose, onClose }: CustomerPickerProps) {
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
   const wanted = search.trim()
@@ -23,13 +29,15 @@ export function CustomerPicker({ onChoose, onClose }: CustomerPickerProps) {
     return <CustomerDialog searched={wanted} onClose={() => setAdding(false)} onSaved={onChoose} />
   }
   return (
-    <AppDialog title="Choose a customer" description="An order does not need a customer." onClose={onClose}>
+    <AppDialog title="Choose a customer" description={description} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           <SearchBox label="Search by name or phone" value={search} onChange={setSearch} />
-          <Button variant="outline" onClick={() => setAdding(true)}>
-            Add new
-          </Button>
+          {canAdd && (
+            <Button variant="outline" onClick={() => setAdding(true)}>
+              Add new
+            </Button>
+          )}
         </div>
         {customers.isPending && <ListLoading label="Loading customers…" rows={3} />}
         {customers.isError && <LoadError error={customers.error} onRetry={() => customers.refetch()} />}

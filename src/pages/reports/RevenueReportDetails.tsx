@@ -3,6 +3,7 @@ import { Money } from '@/components/common/Money'
 import { Figure, Figures } from '@/components/report/Figures'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useSettings } from '@/hooks/useSettings'
 import { formatDay, formatWeekday } from '@/lib/date'
 import { negative } from '@/lib/money'
 import { formatPercent } from '@/lib/percent'
@@ -11,12 +12,13 @@ import type { RevenueReport, Slice } from '@/types/report'
 
 export function RevenueReportDetails({ report }: { report: RevenueReport }) {
   const { period, from, to, toDate, sales, collected, breakdown, items, losses, vat, sscl } = report
+  const businessName = useSettings().data?.businessName
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold">
-          <span className="hidden print:inline">Sukiri Hotel revenue report: </span>
+          <span className="hidden print:inline">{businessName} revenue report: </span>
           {period === 'DAY' ? formatDay(from) : `${formatDay(from)} to ${formatDay(to)}`}
         </h2>
         {toDate && <Badge variant="warning">To date</Badge>}

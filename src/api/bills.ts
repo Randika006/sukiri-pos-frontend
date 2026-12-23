@@ -18,6 +18,11 @@ export async function getBill(orderId: number): Promise<Bill | null> {
   return (await apiClient.get<Bill | ''>(`/orders/${orderId}/bill`)).data || null
 }
 
+/** The bill as it would print now. Nothing is printed or saved. */
+export async function previewBill(orderId: number): Promise<string> {
+  return (await apiClient.get<{ content: string }>(`/orders/${orderId}/bill/preview`)).data.content
+}
+
 export async function printBill(orderId: number): Promise<Bill> {
   return (await apiClient.post<Bill>(`/orders/${orderId}/bill/print`)).data
 }

@@ -146,6 +146,7 @@ describe('Revenue report', () => {
 
   it('prints, and exports to CSV', async () => {
     const { handlers } = reportServer()
+    handlers['GET /settings'] = () => ({ status: 200, data: testSettings({ businessName: 'Lake View' }) })
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     let saved: Blob | undefined
     URL.createObjectURL = (blob) => {
@@ -158,6 +159,7 @@ describe('Revenue report', () => {
     openApp('/reports')
 
     await screen.findByRole('heading', { name: /23 Dec 2026/ })
+    expect(await screen.findByText('Lake View revenue report:')).toBeInTheDocument()
     await tap('Print')
     expect(print).toHaveBeenCalledOnce()
     await tap('Export CSV')
