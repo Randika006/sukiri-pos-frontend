@@ -1,4 +1,4 @@
-import { ChefHat, Pencil, Trash2, Utensils } from 'lucide-react'
+import { Camera, ChefHat, Pencil, Trash2, Utensils } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
@@ -16,16 +16,18 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useCategories, useItems, useSetItemAvailable, useUpdateItem } from '@/hooks/useMenu'
+import { photoUrl } from '@/lib/photo'
 import { cn } from '@/lib/utils'
 import type { Item } from '@/types/menu'
 import { CategoriesDialog } from './CategoriesDialog'
 import { ItemDialog } from './ItemDialog'
+import { PhotoDialog } from './PhotoDialog'
 import { RecipeDialog } from './RecipeDialog'
 
 type OpenDialog =
   | { kind: 'categories' }
   | { kind: 'add' }
-  | { kind: 'edit' | 'recipe' | 'remove'; item: Item }
+  | { kind: 'edit' | 'recipe' | 'photo' | 'remove'; item: Item }
 
 export function ItemsPage() {
   const [search, setSearch] = useState('')
@@ -172,6 +174,7 @@ export function ItemsPage() {
         />
       )}
       {dialog?.kind === 'recipe' && <RecipeDialog item={dialog.item} onClose={close} />}
+      {dialog?.kind === 'photo' && <PhotoDialog item={dialog.item} onClose={close} />}
       {dialog?.kind === 'remove' && (
         <ConfirmDialog
           title={`Remove ${dialog.item.name}?`}
@@ -188,7 +191,7 @@ export function ItemsPage() {
 
 type ItemRowProps = {
   item: Item
-  onOpen: (kind: 'edit' | 'recipe' | 'remove') => void
+  onOpen: (kind: 'edit' | 'recipe' | 'photo' | 'remove') => void
 }
 
 function ItemRow({ item, onOpen }: ItemRowProps) {
@@ -218,18 +221,25 @@ function ItemRow({ item, onOpen }: ItemRowProps) {
   return (
     <TableRow className={item.active ? undefined : 'text-muted-foreground'}>
       <TableCell className="min-w-48 py-3 whitespace-normal">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{item.name}</span>
-          {!item.active && <Badge variant="outline">Removed</Badge>}
-          {item.active && !item.hasRecipe && (
-            <Badge variant="warning" title="An item needs a recipe before it can be sold.">
-              No recipe
-            </Badge>
+        <div className="flex items-center gap-3">
+          {item.imageId && (
+            <img src={photoUrl(item.imageId)} alt="" loading="lazy" className="size-14 shrink-0 rounded-md object-cover" />
           )}
-          {item.active && !item.available && <Badge variant="secondary">Sold out</Badge>}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{item.name}</span>
+              {!item.active && <Badge variant="outline">Removed</Badge>}
+              {item.active && !item.hasRecipe && (
+                <Badge variant="warning" title="An item needs a recipe before it can be sold.">
+                  No recipe
+                </Badge>
+              )}
+              {item.active && !item.available && <Badge variant="secondary">Sold out</Badge>}
+            </div>
+            <p className="text-muted-foreground">{item.categoryName}</p>
+            {item.description && <p className="line-clamp-2 max-w-prose text-muted-foreground">{item.description}</p>}
+          </div>
         </div>
-        <p className="text-muted-foreground">{item.categoryName}</p>
-        {item.description && <p className="line-clamp-2 max-w-prose text-muted-foreground">{item.description}</p>}
       </TableCell>
       <TableCell className="text-right">
         <Money amount={item.price} />
@@ -252,6 +262,7 @@ function ItemRow({ item, onOpen }: ItemRowProps) {
                 <ChefHat aria-hidden="true" />
                 Recipe
               </Button>
+              <IconButton icon={Camera} label={`Photo of ${item.name}`} onClick={() => onOpen('photo')} />
               <IconButton icon={Pencil} label={`Edit ${item.name}`} onClick={() => onOpen('edit')} />
               <IconButton icon={Trash2} label={`Remove ${item.name}`} onClick={() => onOpen('remove')} />
             </>
