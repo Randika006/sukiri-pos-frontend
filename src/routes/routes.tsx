@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
+import { ItemsPage } from '@/pages/items/ItemsPage'
 import { StockPage } from '@/pages/stock/StockPage'
 import { ChangePasswordPage } from '@/pages/change-password/ChangePasswordPage'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
@@ -13,6 +14,7 @@ import { RequireRole } from './RequireRole'
 
 /** Screens that are built. The others show a placeholder. */
 const pages: Record<string, React.ReactNode> = {
+  '/items': <ItemsPage />,
   '/stock': <StockPage />,
   '/users': <UsersPage />,
 }

@@ -1,0 +1,60 @@
+import type { PageOf } from '@/types/api'
+import type { Category, Item, Recipe } from '@/types/menu'
+import { apiClient } from './client'
+
+export type ItemSearch = {
+  search: string
+  categoryId?: number
+  includeInactive: boolean
+  page: number
+}
+
+export type ItemDetails = {
+  name: string
+  categoryId: number
+  price: string
+  description: string
+}
+
+export type RecipeChanges = {
+  version: number
+  lines: { ingredientId: number; quantity: string }[]
+}
+
+export async function listCategories(includeInactive: boolean): Promise<Category[]> {
+  return (await apiClient.get<Category[]>('/categories', { params: { includeInactive } })).data
+}
+
+export async function createCategory(category: Pick<Category, 'name' | 'sortOrder'>): Promise<Category> {
+  return (await apiClient.post<Category>('/categories', category)).data
+}
+
+export async function updateCategory({ id, ...changes }: Category): Promise<Category> {
+  return (await apiClient.put<Category>(`/categories/${id}`, changes)).data
+}
+
+export async function searchItems(params: ItemSearch): Promise<PageOf<Item>> {
+  return (await apiClient.get<PageOf<Item>>('/items', { params })).data
+}
+
+export async function createItem(item: ItemDetails): Promise<Item> {
+  return (await apiClient.post<Item>('/items', item)).data
+}
+
+export async function updateItem(item: Item): Promise<Item> {
+  const { id, name, categoryId, price, description, available, active, version } = item
+  const changes = { name, categoryId, price, description, available, active, version }
+  return (await apiClient.put<Item>(`/items/${id}`, changes)).data
+}
+
+export async function setItemAvailable(id: number, available: boolean): Promise<Item> {
+  return (await apiClient.patch<Item>(`/items/${id}/availability`, { available })).data
+}
+
+export async function getRecipe(itemId: number): Promise<Recipe> {
+  return (await apiClient.get<Recipe>(`/items/${itemId}/recipe`)).data
+}
+
+export async function replaceRecipe(itemId: number, recipe: RecipeChanges): Promise<Recipe> {
+  return (await apiClient.put<Recipe>(`/items/${itemId}/recipe`, recipe)).data
+}
