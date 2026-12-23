@@ -41,7 +41,7 @@ describe('app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     const links = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Skip to content', 'New order', 'Orders', 'Customers', 'Reports', 'Password'])
+    expect(links).toEqual(['Skip to content', 'New order', 'Shift', 'Orders', 'Customers', 'Reports', 'Password'])
   })
 })
 

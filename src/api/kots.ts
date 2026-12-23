@@ -1,4 +1,5 @@
-import type { Kot, PrintJob } from '@/types/kot'
+import type { Kot } from '@/types/kot'
+import type { PrintJob } from '@/types/print'
 import { apiClient } from './client'
 
 export async function listKots(orderId: number): Promise<Kot[]> {

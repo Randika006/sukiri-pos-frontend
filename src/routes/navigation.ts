@@ -1,4 +1,5 @@
 import {
+  Banknote,
   ChartColumn,
   ClipboardList,
   Contact,
@@ -28,6 +29,13 @@ export const screens: Screen[] = [
     label: 'New order',
     purpose: 'Choose items, send them to the kitchen, print the bill and take payment.',
     icon: ShoppingCart,
+  },
+  {
+    path: '/shift',
+    roles: ['ADMIN', 'CASHIER'],
+    label: 'Shift',
+    purpose: 'Open and close your shift, and record cash in and out.',
+    icon: Banknote,
   },
   {
     path: '/orders',
