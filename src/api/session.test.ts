@@ -2,7 +2,7 @@ import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeServer, notLoggedIn, session, testUser } from '@/test/server'
 import { apiClient } from './client'
-import { clearSession, setLoginEndedHandler, startSession } from './session'
+import { clearSession, setLoginEndedHandler, setUserChangedHandler, startSession } from './session'
 
 const loginEnded = vi.fn()
 
@@ -56,5 +56,23 @@ describe('renewing the login', () => {
 
     await expect(apiClient.get('/items')).rejects.toMatchObject({ code: 'NOT_AUTHENTICATED' })
     expect(calls).toEqual(['GET /items', 'POST /auth/refresh', 'GET /items'])
+  })
+
+  it('does not repeat a request as someone else who logged in in another tab', async () => {
+    const userChanged = vi.fn()
+    setUserChangedHandler(userChanged)
+    startSession({ accessToken: 'old', user: testUser({ id: 1 }) })
+    const other = testUser({ id: 2, fullName: 'Nimal' })
+    const { calls } = fakeServer({
+      'POST /auth/refresh': () => session(other, 'new'),
+      'POST /orders': ({ token }) => (token === 'new' ? { status: 201 } : notLoggedIn),
+      'GET /items': ({ token }) => (token === 'new' ? { status: 200, data: 'items' } : notLoggedIn),
+    })
+
+    await expect(apiClient.post('/orders', {})).rejects.toMatchObject({ code: 'USER_CHANGED' })
+    expect(calls).toEqual(['POST /orders', 'POST /auth/refresh'])
+    expect(userChanged).toHaveBeenCalledExactlyOnceWith(other)
+    // From here on the tab belongs to the new user.
+    expect((await apiClient.get('/items')).data).toBe('items')
   })
 })

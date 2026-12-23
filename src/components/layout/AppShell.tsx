@@ -1,5 +1,5 @@
 import { KeyRound, LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { toApiError } from '@/api/errors'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
@@ -84,7 +84,10 @@ export function AppShell() {
       </header>
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
         <ErrorMessage>{logoutError}</ErrorMessage>
-        <Outlet />
+        {/* A page never keeps what another user typed or opened. */}
+        <Fragment key={user.id}>
+          <Outlet />
+        </Fragment>
       </main>
       <Toaster position="bottom-right" closeButton />
     </div>

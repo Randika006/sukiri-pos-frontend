@@ -138,4 +138,32 @@ describe('login', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument())
   })
+
+  it('starts again as the user who logged in in another tab', async () => {
+    let current = testUser({ fullName: 'Kamala' })
+    let ended = false
+    const customers = () =>
+      ended ? notLoggedIn : { status: 200, data: pageOf([{ id: 7, name: `Seen by ${current.fullName}`, phone: '+94771234567', email: null, address: null, tin: null, notes: null, active: true, version: 0 }]) }
+    fakeServer({
+      'POST /auth/refresh': () => {
+        ended = false
+        return session(current, `token of ${current.fullName}`)
+      },
+      'GET /customers': customers,
+    })
+    openApp('/customers')
+    expect(await screen.findByText('Seen by Kamala')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), 'x')
+
+    current = cashier
+    ended = true
+    await userEvent.type(screen.getByRole('searchbox'), 'y')
+
+    expect(await screen.findByText('Seen by Nimal')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Your account' })).toHaveTextContent('Nimal')
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.queryByText('Seen by Kamala')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Nimal logged in in another tab/)).toBeInTheDocument()
+  })
 })
