@@ -1,9 +1,11 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { apiClient } from '@/api/client'
 import { authClient } from '@/api/session'
+import type { PageOf } from '@/types/api'
 import type { User } from '@/types/auth'
+import type { Ingredient } from '@/types/stock'
 
-export type FakeRequest = { body: unknown; token?: string }
+export type FakeRequest = { body: unknown; params: Record<string, unknown>; token?: string }
 type Reply = { status: number; data?: unknown }
 type Handler = (request: FakeRequest) => Reply | Promise<Reply>
 
@@ -19,6 +21,7 @@ export function fakeServer(handlers: Record<string, Handler>) {
     }
     const { status, data } = await handler({
       body: config.data ? JSON.parse(config.data) : undefined,
+      params: config.params ?? {},
       token: config.headers.get('Authorization')?.toString().replace('Bearer ', ''),
     })
     const response = { status, data, config, headers: {}, statusText: '' } as AxiosResponse
@@ -53,4 +56,23 @@ export function testUser(changes: Partial<User> = {}): User {
 
 export function session(user: User, accessToken = 'token-1'): Reply {
   return { status: 200, data: { accessToken, user } }
+}
+
+export function pageOf<T>(content: T[]): PageOf<T> {
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 }
+}
+
+export function testIngredient(changes: Partial<Ingredient> = {}): Ingredient {
+  return {
+    id: 1,
+    name: 'Chicken',
+    unit: 'GRAM',
+    quantity: '1500.000',
+    lowStockLevel: '500.000',
+    low: false,
+    averageUnitCost: '0.320000',
+    active: true,
+    version: 0,
+    ...changes,
+  }
 }
