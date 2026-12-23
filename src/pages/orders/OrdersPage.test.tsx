@@ -76,4 +76,29 @@ describe('Orders screen', () => {
     await waitFor(() => expect(searches.at(-1)).toMatchObject({ status: 'PAID' }))
     expect(await screen.findByText('No orders found')).toBeInTheDocument()
   })
+
+  it('finds the orders of one customer', async () => {
+    const searches: Record<string, unknown>[] = []
+    const nimal = { id: 7, name: 'Nimal Perera', phone: '+94771234567' }
+    fakeServer({
+      'POST /auth/refresh': () => session(testUser({ role: 'CASHIER' })),
+      'GET /customers': () => ({ status: 200, data: pageOf([nimal]) }),
+      'GET /orders': ({ params }) => {
+        searches.push(params)
+        return { status: 200, data: pageOf(params.customerId ? [summary({ status: 'PAID', customerName: nimal.name })] : []) }
+      },
+    })
+    openApp('/orders')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Any customer' }))
+    expect(screen.queryByRole('button', { name: 'Add new' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /Nimal Perera/ }))
+    // Past orders too, not only the open ones
+    await waitFor(() => expect(searches.at(-1)).toEqual({ customerId: 7, page: 0 }))
+    expect(await screen.findByRole('row', { name: /Nimal Perera/ })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Do not limit to Nimal Perera' }))
+    await waitFor(() => expect(searches.at(-1)?.customerId).toBeUndefined())
+    expect(screen.getByRole('button', { name: 'Any customer' })).toBeInTheDocument()
+  })
 })

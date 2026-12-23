@@ -1,9 +1,11 @@
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { IconButton } from '@/components/common/IconButton'
 import { EmptyState, ListLoading, LoadError } from '@/components/common/ListStates'
 import { Pagination } from '@/components/common/Pagination'
 import { SearchBox } from '@/components/common/SearchBox'
+import { CustomerPicker } from '@/components/customer/CustomerPicker'
 import { OrderDialog } from '@/components/order/OrderDialog'
 import { OrderTable } from '@/components/order/OrderTable'
 import { Button } from '@/components/ui/button'
@@ -13,7 +15,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useOrders } from '@/hooks/useOrders'
 import { formatOrderNumber, isOpen, orderStatusNames } from '@/lib/order'
 import { cn } from '@/lib/utils'
-import type { OrderStatus } from '@/types/order'
+import type { OrderCustomer, OrderStatus } from '@/types/order'
 
 const LONGEST_NUMBER = 12
 
@@ -21,6 +23,8 @@ export function OrdersPage() {
   const [number, setNumber] = useState('')
   const [show, setShow] = useState<'OPEN' | 'ALL' | OrderStatus>('OPEN')
   const [date, setDate] = useState('')
+  const [customer, setCustomer] = useState<OrderCustomer>()
+  const [choosing, setChoosing] = useState(false)
   const [page, setPage] = useState(0)
   const [viewing, setViewing] = useState<number>()
 
@@ -33,9 +37,12 @@ export function OrdersPage() {
           open: show === 'OPEN' || undefined,
           status: show === 'OPEN' || show === 'ALL' ? undefined : show,
           date: date || undefined,
+          customerId: customer?.id,
           page,
         },
   )
+
+  const onlyOpen = show === 'OPEN' && !wanted && !date && !customer
 
   /** A new filter starts again from the first page. */
   function filter(change: () => void) {
@@ -80,15 +87,29 @@ export function OrdersPage() {
           disabled={number !== ''}
           onChange={(event) => filter(() => setDate(event.target.value))}
         />
+        <div className="flex min-w-0 items-center gap-1">
+          <Button variant="outline" className="min-w-0" disabled={number !== ''} onClick={() => setChoosing(true)}>
+            <UserRound aria-hidden="true" />
+            <span className="max-w-48 truncate">{customer ? customer.name : 'Any customer'}</span>
+          </Button>
+          {customer && (
+            <IconButton
+              icon={X}
+              label={`Do not limit to ${customer.name}`}
+              disabled={number !== ''}
+              onClick={() => filter(() => setCustomer(undefined))}
+            />
+          )}
+        </div>
       </div>
 
       {orders.isPending && <ListLoading label="Loading orders…" />}
       {orders.isError && <LoadError error={orders.error} onRetry={() => orders.refetch()} />}
       {orders.data?.content.length === 0 && (
-        <EmptyState icon={ClipboardList} title={show === 'OPEN' && !wanted && !date ? 'No open orders' : 'No orders found'}>
-          {show === 'OPEN' && !wanted && !date
+        <EmptyState icon={ClipboardList} title={onlyOpen ? 'No open orders' : 'No orders found'}>
+          {onlyOpen
             ? 'Every order is finished. To see past orders, choose All orders.'
-            : 'Try a different number, status or day.'}
+            : 'Try a different number, status, day or customer.'}
         </EmptyState>
       )}
       {orders.data && orders.data.content.length > 0 && (
@@ -119,6 +140,20 @@ export function OrdersPage() {
           />
           <Pagination page={orders.data} noun="orders" onChange={setPage} />
         </div>
+      )}
+      {choosing && (
+        <CustomerPicker
+          description="Shows only their orders."
+          onChoose={(chosen) => {
+            filter(() => {
+              setCustomer(chosen)
+              // Mostly for past orders. The choice can still be narrowed again.
+              setShow('ALL')
+            })
+            setChoosing(false)
+          }}
+          onClose={() => setChoosing(false)}
+        />
       )}
       {viewing !== undefined && <OrderDialog orderId={viewing} onClose={() => setViewing(undefined)} />}
     </section>
