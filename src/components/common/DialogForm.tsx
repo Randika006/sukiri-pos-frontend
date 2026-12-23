@@ -2,6 +2,7 @@ import { Form, Formik, type FormikProps, type FormikValues } from 'formik'
 import type { ReactNode } from 'react'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
+import { useDialogBusy } from '@/context/dialog-busy'
 import { showFormError } from '@/lib/form-errors'
 
 type DialogFormProps<Values> = {
@@ -42,6 +43,7 @@ export function DialogForm<Values extends FormikValues>({
     >
       {(form) => (
         <Form noValidate className="min-w-0 space-y-4">
+          <ReportBusy busy={form.isSubmitting} />
           <fieldset disabled={locked || form.isSubmitting} className="min-w-0 space-y-4">
             {typeof children === 'function' ? children(form) : children}
           </fieldset>
@@ -58,4 +60,9 @@ export function DialogForm<Values extends FormikValues>({
       )}
     </Formik>
   )
+}
+
+function ReportBusy({ busy }: { busy: boolean }) {
+  useDialogBusy(busy)
+  return null
 }
