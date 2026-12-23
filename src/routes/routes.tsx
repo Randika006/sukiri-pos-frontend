@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ItemsPage } from '@/pages/items/ItemsPage'
+import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StockPage } from '@/pages/stock/StockPage'
 import { ChangePasswordPage } from '@/pages/change-password/ChangePasswordPage'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
@@ -17,6 +18,7 @@ const pages: Record<string, React.ReactNode> = {
   '/items': <ItemsPage />,
   '/stock': <StockPage />,
   '/users': <UsersPage />,
+  '/settings': <SettingsPage />,
 }
 
 export const routes: RouteObject[] = [
