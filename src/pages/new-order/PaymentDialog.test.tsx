@@ -31,6 +31,7 @@ function billingServer(shift: object | null = { id: 3, status: 'OPEN', overdue: 
     'GET /orders/123': () => ({ status: 200, data: order }),
     'GET /orders/123/kots': () => ({ status: 200, data: [] }),
     'GET /orders/123/bill': () => (current ? { status: 200, data: current } : { status: 204, data: '' }),
+    'GET /orders/123/tax-invoice': () => ({ status: 204, data: '' }),
     'GET /shifts/current': () => (shift ? { status: 200, data: shift } : { status: 204, data: '' }),
     'POST /orders/123/bill/print': () => {
       current = bill('UNPAID')

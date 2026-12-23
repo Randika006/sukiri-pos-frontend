@@ -6,6 +6,7 @@ import { BillSection } from '@/components/order/BillSection'
 import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { OrderTotals } from '@/components/order/OrderTotals'
+import { TaxInvoiceSection } from '@/components/order/TaxInvoiceSection'
 import { VoidDialog } from '@/components/order/VoidDialog'
 import { VoidOrder } from '@/components/order/VoidOrder'
 import { useBill } from '@/hooks/useBills'
@@ -67,6 +68,7 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
           </ul>
           <OrderTotals order={order} />
           <BillSection orderId={order.id} />
+          <TaxInvoiceSection order={order} />
           <KitchenTickets orderId={order.id} />
           <VoidOrder order={order} onVoid={() => setVoiding(payment ?? undefined)} />
         </div>

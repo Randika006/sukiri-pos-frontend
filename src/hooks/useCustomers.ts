@@ -12,6 +12,11 @@ export function useCustomers(search: api.CustomerSearch) {
   })
 }
 
+/** @param id left out for a walk-in, when nothing is loaded */
+export function useCustomer(id: number | undefined) {
+  return useQuery({ queryKey: [...customersKey, 'one', id], queryFn: () => api.getCustomer(id!), enabled: id !== undefined })
+}
+
 export function useCreateCustomer() {
   return useSave(api.createCustomer, customersKey)
 }

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { openApp } from '@/test/openApp'
-import { fakeServer, pageOf, session, testOrder, testUser } from '@/test/server'
+import { fakeServer, pageOf, session, testOrder, testSettings, testUser } from '@/test/server'
 import type { OrderSummary } from '@/types/order'
 
 function summary(changes: Partial<OrderSummary>): OrderSummary {
@@ -40,6 +40,8 @@ describe('Orders screen', () => {
       },
       'GET /orders/123/kots': () => ({ status: 200, data: [] }),
       'GET /orders/123/bill': () => ({ status: 204, data: '' }),
+      'GET /orders/123/tax-invoice': () => ({ status: 204, data: '' }),
+      'GET /settings': () => ({ status: 200, data: testSettings() }),
       'GET /orders/123': () => ({
         status: 200,
         data: testOrder({ status: 'CANCELLED', cancelReason: 'Customer left' }),
