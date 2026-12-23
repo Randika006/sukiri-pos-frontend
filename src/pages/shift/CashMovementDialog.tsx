@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { toast } from 'sonner'
-import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
 import { FormField } from '@/components/common/FormField'
+import { useSafeRepeat } from '@/hooks/useSafeRepeat'
 import { useAddCashMovement } from '@/hooks/useShifts'
 import { formatMoney } from '@/lib/money'
 import type { CashMovementType } from '@/types/shift'
@@ -13,9 +12,7 @@ type CashMovementDialogProps = { shiftId: number; type: CashMovementType; onClos
 
 export function CashMovementDialog({ shiftId, type, onClose }: CashMovementDialogProps) {
   const addMovement = useAddCashMovement(shiftId)
-  // One key for as long as the dialog is open, so that a repeat after a lost connection is counted once.
-  const [requestKey] = useState(() => crypto.randomUUID())
-  const [unsure, setUnsure] = useState(false)
+  const { once, unsure } = useSafeRepeat()
   const isIn = type === 'IN'
 
   return (
@@ -31,18 +28,9 @@ export function CashMovementDialog({ shiftId, type, onClose }: CashMovementDialo
         locked={unsure}
         onCancel={onClose}
         onSubmit={async ({ amount, reason }) => {
-          try {
-            await addMovement.mutateAsync({ requestKey, type, amount: amount.trim(), reason: reason.trim() })
-          } catch (error) {
-            const answerLost = isAnswerLost(error)
-            setUnsure(answerLost)
-            throw answerLost
-              ? new ApiError(
-                  toApiError(error).code,
-                  'The connection was lost, so this may or may not have been saved. Try again: it will be counted only once.',
-                )
-              : error
-          }
+          await once((requestKey) =>
+            addMovement.mutateAsync({ requestKey, type, amount: amount.trim(), reason: reason.trim() }),
+          )
           toast.success(`${formatMoney(amount.trim())} ${isIn ? 'put in' : 'taken out'}.`)
           onClose()
         }}
