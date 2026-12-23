@@ -1,4 +1,5 @@
 import * as yup from 'yup'
+import { tin } from './customer'
 import { percent } from './decimal'
 
 /** Bills are printed in English, so only characters that every receipt printer has are allowed. */
@@ -19,7 +20,7 @@ export const settingsSchema = yup.object({
     excludeEmptyString: true,
   }),
   receiptFooter: printable(255),
-  tin: yup.string().trim().matches(/^\d{9}$/, { message: 'A TIN has exactly 9 digits.', excludeEmptyString: true }),
+  tin: tin(),
   serviceChargeRate: rate(),
   vatRate: rate(),
   cashierDiscountLimit: rate(),
