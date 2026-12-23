@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import * as api from '@/api/auth'
 import { toApiError } from '@/api/errors'
-import { renewSession, setLoginEndedHandler } from '@/api/session'
+import { clearSession, renewSession, setLoginEndedHandler, setUserChangedHandler } from '@/api/session'
 import { AuthContext, type Auth, type AuthState } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -11,6 +12,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The cookie may still hold a login from before the page was loaded.
   const restore = useCallback(() => {
+    // Whoever it belongs to is the user. Nobody was here before.
+    clearSession()
     renewSession().then(
       (user) => setState({ status: 'loggedIn', user }),
       (error: unknown) => {
@@ -30,8 +33,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear()
       setState({ status: 'loggedOut' })
     })
+    setUserChangedHandler((user) => {
+      queryClient.clear()
+      setState({ status: 'loggedIn', user })
+      toast.info(`${user.fullName} logged in in another tab, so this tab now works for them too. Anything unfinished here was not saved.`, {
+        id: 'user-changed',
+        duration: 15_000,
+      })
+    })
     restore()
-    return () => setLoginEndedHandler(() => {})
+    return () => {
+      setLoginEndedHandler(() => {})
+      setUserChangedHandler(() => {})
+    }
   }, [queryClient, restore])
 
   const auth = useMemo<Auth>(
