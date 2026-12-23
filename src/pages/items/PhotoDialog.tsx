@@ -5,7 +5,6 @@ import { toApiError } from '@/api/errors'
 import { AppDialog } from '@/components/common/AppDialog'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
 import { useRemovePhoto, useReplacePhoto } from '@/hooks/useMenu'
 import { photoUrl, shrinkPhoto } from '@/lib/photo'
 import type { Item } from '@/types/menu'
@@ -95,7 +94,7 @@ export function PhotoDialog({ item, onClose }: { item: Item; onClose: () => void
         )}
       </div>
       <ErrorMessage>{error}</ErrorMessage>
-      <DialogFooter>
+      <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
@@ -106,7 +105,7 @@ export function PhotoDialog({ item, onClose }: { item: Item; onClose: () => void
         >
           {replace.isPending ? 'Saving…' : 'Save photo'}
         </Button>
-      </DialogFooter>
+      </div>
     </AppDialog>
   )
 }

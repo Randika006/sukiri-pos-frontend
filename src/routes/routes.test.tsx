@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AxiosError } from 'axios'
@@ -35,8 +35,13 @@ describe('app shell', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+    await userEvent.click(button)
     await userEvent.click(screen.getByRole('link', { name: 'Stock' }))
     expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(document.title).toBe('Stock · Sukiri Hotel POS')
   })
 
   it('offers a way back from an unknown address', async () => {
@@ -53,7 +58,7 @@ describe('app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     const links = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Skip to content', 'New order', 'Shift', 'Orders', 'Customers', 'Reports', 'Password'])
+    expect(links).toEqual(['Skip to content', 'New order', 'Shift', 'Orders', 'Customers', 'Reports', 'Password', 'Log out'])
   })
 })
 
@@ -122,6 +127,7 @@ describe('login', () => {
     openApp('/orders')
 
     expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Log out Nimal' })).toHaveAttribute('href', '/logout')
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Current password'), 'temporary')
     await userEvent.type(screen.getByLabelText('New password'), 'my-own-password')
@@ -143,11 +149,11 @@ describe('login', () => {
     })
     openApp('/orders')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Log out' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('You are still logged in.')
 
     handlers['POST /auth/logout'] = () => ({ status: 204 })
-    await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument())
 
     // The next user does not land on the page of this one.
@@ -184,5 +190,24 @@ describe('login', () => {
     expect(screen.queryByText('Seen by Kamala')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(await screen.findByText(/Nimal logged in in another tab/)).toBeInTheDocument()
+  })
+
+  it('shows the right screens as soon as the role was changed', async () => {
+    let current = testUser({ fullName: 'Kamala' })
+    fakeServer({
+      'POST /auth/refresh': () => session(current),
+      'GET /users': () =>
+        current.role === 'ADMIN'
+          ? { status: 200, data: [current] }
+          : problem(403, 'FORBIDDEN', 'Only an admin can do this.'),
+    })
+    openApp('/users')
+    expect(await screen.findByText('Kamala (you)')).toBeInTheDocument()
+
+    current = { ...current, role: 'CASHIER' }
+    fireEvent(window, new Event('visibilitychange'))
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Your role was changed/)).toBeInTheDocument()
   })
 })

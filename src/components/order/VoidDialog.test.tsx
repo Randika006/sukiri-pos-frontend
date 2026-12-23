@@ -158,7 +158,10 @@ describe('Voiding a paid order', () => {
     await approve()
     const approval = within(await screen.findByRole('dialog', { name: 'Admin approval' }))
     expect(await approval.findByRole('alert')).toHaveTextContent('may or may not have been saved')
-    // A refusal of the second try says nothing about the first.
+    // A refusal of the second try says nothing about the first. The password is typed again for each try.
+    expect(approval.getByLabelText('Admin password')).toHaveValue('')
+    expect(approval.getByLabelText('Admin password')).toHaveFocus()
+    await userEvent.type(approval.getByLabelText('Admin password'), 'secret')
     await userEvent.click(approval.getByRole('button', { name: 'Approve' }))
     expect(await approval.findByText('Not approved.')).toBeInTheDocument()
     await userEvent.click(approval.getByRole('button', { name: 'Cancel' }))

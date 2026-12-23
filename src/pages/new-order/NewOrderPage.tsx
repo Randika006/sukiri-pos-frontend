@@ -79,12 +79,12 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
   )
 }
 
-/** On a phone the order is below the menu, so its total stays in view while items are chosen. */
+/** On a phone, also held sideways, the order is below the menu, so its total stays in view while items are chosen. */
 function GoToOrder({ order }: { order: Order }) {
   return (
     <Button
       size="lg"
-      className="sticky bottom-0 justify-between shadow-lg md:hidden"
+      className="sticky bottom-0 justify-between shadow-lg till:hidden"
       onClick={() => document.getElementById('order')?.scrollIntoView({ behavior: 'smooth' })}
     >
       See the order <Money amount={order.total} />

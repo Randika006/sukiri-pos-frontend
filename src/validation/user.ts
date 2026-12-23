@@ -4,6 +4,7 @@ import { printable } from './text'
 const newPassword = yup
   .string()
   .required('Enter a password.')
+  .test('not-blank', 'Enter a password that is not only spaces.', (value) => !value || value.trim() !== '')
   .min(8, 'Use at least 8 characters.')
   .max(72, 'Use at most 72 characters.')
 

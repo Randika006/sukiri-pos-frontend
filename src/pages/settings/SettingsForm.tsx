@@ -1,5 +1,5 @@
 import { Form, Formik, type FormikHelpers } from 'formik'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useBlocker } from 'react-router'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
@@ -8,6 +8,7 @@ import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { FormField, SwitchField, TextareaField } from '@/components/common/FormField'
 import { Button } from '@/components/ui/button'
 import { useUpdateSettings } from '@/hooks/useSettings'
+import { useFocusOnError } from '@/hooks/useFocusOnError'
 import { showFormError } from '@/lib/form-errors'
 import { formatMoney } from '@/lib/money'
 import { percentOf } from '@/lib/percent'
@@ -50,6 +51,7 @@ type SettingsFormProps = {
 
 export function SettingsForm({ settings, reload }: SettingsFormProps) {
   const updateSettings = useUpdateSettings()
+  const fields = useRef<HTMLFieldSetElement>(null)
   const [unconfirmed, setUnconfirmed] = useState<{ values: Values; helpers: FormikHelpers<Values> }>()
 
   async function save(values: Values, helpers: FormikHelpers<Values>) {
@@ -98,9 +100,10 @@ export function SettingsForm({ settings, reload }: SettingsFormProps) {
           }
         }}
       >
-        {({ values, status, dirty, isSubmitting, resetForm }) => (
+        {({ values, status, dirty, isSubmitting, submitCount, errors, resetForm }) => (
           <Form noValidate className="space-y-4">
-            <fieldset disabled={isSubmitting} className="min-w-0 space-y-4">
+            <FocusOnError form={fields} />
+            <fieldset ref={fields} disabled={isSubmitting} className="min-w-0 space-y-4">
               <Section title="Business details" description="Printed on every bill.">
                 <FormField name="businessName" label="Business name" autoComplete="off" />
                 <TextareaField name="address" label="Address (optional)" rows={2} />
@@ -170,7 +173,12 @@ export function SettingsForm({ settings, reload }: SettingsFormProps) {
             </fieldset>
 
             <div className="sticky -bottom-4 space-y-3 border-t bg-background py-4 md:-bottom-6">
-              <ErrorMessage>{status}</ErrorMessage>
+              <ErrorMessage>
+                {status ??
+                  (submitCount > 0 && Object.keys(errors).length > 0
+                    ? 'Not saved. Correct the marked details first.'
+                    : undefined)}
+              </ErrorMessage>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {dirty && <p className="mr-auto text-sm text-muted-foreground">You have unsaved changes.</p>}
                 <Button type="button" variant="outline" disabled={!dirty || isSubmitting} onClick={() => resetForm()}>
@@ -197,6 +205,11 @@ export function SettingsForm({ settings, reload }: SettingsFormProps) {
       )}
     </>
   )
+}
+
+function FocusOnError({ form }: { form: RefObject<HTMLElement | null> }) {
+  useFocusOnError(form)
+  return null
 }
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
