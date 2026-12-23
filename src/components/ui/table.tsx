@@ -22,7 +22,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
       data-slot="table-container"
       // A table that is wider than its place must also scroll with the keyboard.
       tabIndex={scrolls ? 0 : undefined}
-      role={scrolls ? "region" : undefined}
+      role={scrolls ? "group" : undefined}
       aria-label={scrolls ? "Table, scrolls sideways" : undefined}
       className="relative w-full overflow-x-auto"
     >

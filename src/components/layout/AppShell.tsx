@@ -126,15 +126,20 @@ export function AppShell() {
           </section>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
+      {/* The message takes its own room, so that the buttons at the bottom of a page stay in view. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col print:block">
         {!online && (
-          <ErrorMessage>This till has no network. Nothing can be saved, sent or paid until it is back.</ErrorMessage>
+          <div className="px-4 pt-4 md:px-6">
+            <ErrorMessage>This till has no network. Nothing can be saved, sent or paid until it is back.</ErrorMessage>
+          </div>
         )}
-        {/* A page never keeps what another user typed or opened. */}
-        <Fragment key={`${user.id} ${user.role}`}>
-          <Outlet />
-        </Fragment>
-      </main>
+        <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 space-y-4 overflow-auto p-4 outline-none md:p-6 print:overflow-visible print:p-0">
+          {/* A page never keeps what another user typed or opened. */}
+          <Fragment key={`${user.id} ${user.role}`}>
+            <Outlet />
+          </Fragment>
+        </main>
+      </div>
       {/* At the top, because the buttons to send and pay are at the bottom */}
       <Toaster position="top-center" mobileOffset={{ top: 64 }} closeButton />
     </div>
