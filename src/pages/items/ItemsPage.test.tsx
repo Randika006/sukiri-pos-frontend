@@ -17,6 +17,7 @@ const chickenKottu: Item = {
   available: true,
   active: true,
   hasRecipe: true,
+  imageId: null,
   version: 4,
 }
 const emptyRecipe: Recipe = {

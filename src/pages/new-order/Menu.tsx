@@ -5,6 +5,7 @@ import { Money } from '@/components/common/Money'
 import { SearchBox } from '@/components/common/SearchBox'
 import { Button } from '@/components/ui/button'
 import { useMenu } from '@/hooks/useMenu'
+import { photoUrl } from '@/lib/photo'
 import { cn } from '@/lib/utils'
 import type { Item } from '@/types/menu'
 
@@ -69,13 +70,24 @@ function MenuButton({ item, onChoose }: { item: Item; onChoose: () => void }) {
       disabled={problem !== undefined}
       onClick={onChoose}
       className={cn(
-        'flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-left outline-none',
+        'flex h-full min-h-24 w-full flex-col overflow-hidden rounded-xl border bg-card text-left outline-none',
         'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
         problem ? 'bg-muted text-muted-foreground' : 'hover:border-primary active:bg-primary/10',
       )}
     >
-      <span className="line-clamp-3 font-medium wrap-anywhere">{item.name}</span>
-      <span className="text-sm">{problem ?? <Money amount={item.price} />}</span>
+      {item.imageId && (
+        // The name is beside it, so screen readers skip it.
+        <img
+          src={photoUrl(item.imageId)}
+          alt=""
+          loading="lazy"
+          className={cn('aspect-4/3 w-full object-cover', problem && 'opacity-50 grayscale')}
+        />
+      )}
+      <span className="flex flex-1 flex-col justify-between gap-2 p-3">
+        <span className="line-clamp-3 font-medium wrap-anywhere">{item.name}</span>{' '}
+        <span className="text-sm">{problem ?? <Money amount={item.price} />}</span>
+      </span>
     </button>
   )
 }
