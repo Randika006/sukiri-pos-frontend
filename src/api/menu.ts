@@ -37,6 +37,19 @@ export async function searchItems(params: ItemSearch): Promise<PageOf<Item>> {
   return (await apiClient.get<PageOf<Item>>('/items', { params })).data
 }
 
+const LARGEST_PAGE = 100
+
+/** Every active item, however many pages there are. A menu is small enough to show and filter at once. */
+export async function listMenuItems(): Promise<Item[]> {
+  const all: Item[] = []
+  for (let page = 0, pages = 1; page < pages; page++) {
+    const { data } = await apiClient.get<PageOf<Item>>('/items', { params: { page, size: LARGEST_PAGE } })
+    all.push(...data.content)
+    pages = data.totalPages
+  }
+  return all
+}
+
 export async function createItem(item: ItemDetails): Promise<Item> {
   return (await apiClient.post<Item>('/items', item)).data
 }

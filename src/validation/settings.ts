@@ -1,14 +1,7 @@
 import * as yup from 'yup'
 import { tin } from './customer'
 import { percent } from './decimal'
-
-/** Bills are printed in English, so only characters that every receipt printer has are allowed. */
-const printable = (max: number) =>
-  yup
-    .string()
-    .trim()
-    .max(max, `Use at most ${max} characters.`)
-    .matches(/^[\x20-\x7E\n]*$/, 'Use English letters, numbers and common symbols only.')
+import { printable } from './text'
 
 const rate = () => percent().required('Enter a percentage. Use 0 for none.')
 
