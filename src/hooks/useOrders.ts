@@ -35,6 +35,7 @@ export function storeOrder(queryClient: QueryClient, order: Order) {
   queryClient.setQueryData(orderKey(order.id), order)
   void queryClient.invalidateQueries({ queryKey: ordersKey })
   void queryClient.invalidateQueries({ queryKey: [...kotsKey, order.id] })
+  void queryClient.invalidateQueries({ queryKey: ['bills', order.id] })
 }
 
 /** After a failure, what is shown may be out of date. */

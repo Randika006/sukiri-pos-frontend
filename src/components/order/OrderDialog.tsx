@@ -1,6 +1,7 @@
 import { AppDialog } from '@/components/common/AppDialog'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { Money } from '@/components/common/Money'
+import { BillSection } from '@/components/order/BillSection'
 import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { OrderTotals } from '@/components/order/OrderTotals'
@@ -54,6 +55,7 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
             ))}
           </ul>
           <OrderTotals order={order} />
+          <BillSection orderId={order.id} />
           <KitchenTickets orderId={order.id} />
         </div>
       )}

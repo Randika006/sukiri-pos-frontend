@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatOrderNumber, isOpen, orderStatusNames } from '@/lib/order'
 import { Menu } from './Menu'
 import { OrderPanel } from './OrderPanel'
+import { PaidOrder } from './PaidOrder'
 import { useOrderEditor, type Draft } from './useOrderEditor'
 
 /** The address holds the order number, so that a reload or another till can open the same order. */
@@ -40,6 +41,9 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
         )}
       </section>
     )
+  }
+  if (order?.status === 'PAID') {
+    return <PaidOrder order={order} next={<StartAnother />} />
   }
   if (order && !isOpen(order.status)) {
     return <ClosedOrder orderId={order.id} status={orderStatusNames[order.status]} />

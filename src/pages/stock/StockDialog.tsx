@@ -1,13 +1,12 @@
 import { useFormikContext } from 'formik'
-import { useState } from 'react'
 import { toast } from 'sonner'
-import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import type { StockChange } from '@/api/stock'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
 import { FormField, SelectField, SwitchField } from '@/components/common/FormField'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useSafeRepeat } from '@/hooks/useSafeRepeat'
 import { useSettings } from '@/hooks/useSettings'
 import { useChangeStock } from '@/hooks/useStock'
 import { addQuantities, formatQuantity, isZero, unitSymbols } from '@/lib/quantity'
@@ -23,27 +22,12 @@ export function StockDialog({ ingredient, onClose }: StockDialogProps) {
   const changeStock = useChangeStock(ingredient.id)
   // Only a hint for the form: the server applies the real setting.
   const vatRegistered = useSettings().data?.vatRegistered ?? true
-  // One key for as long as the dialog is open, so that a repeat after a lost connection is counted once.
-  const [requestKey] = useState(() => crypto.randomUUID())
-  const [unsure, setUnsure] = useState(false)
+  const { once, unsure } = useSafeRepeat()
 
   async function save(change: WithoutKey<StockChange>) {
-    try {
-      const movement = await changeStock.mutateAsync({ ...change, requestKey } as StockChange)
-      toast.success(`${ingredient.name}: ${formatQuantity(movement.quantityAfter, ingredient.unit)} in stock.`)
-      onClose()
-    } catch (error) {
-      const failure = toApiError(error)
-      // Without a clear answer the change may have been saved. Its details must stay the same until it is known.
-      const answerLost = isAnswerLost(failure)
-      setUnsure(answerLost)
-      throw answerLost
-        ? new ApiError(
-            failure.code,
-            'The connection was lost, so this may or may not have been saved. Try again: it will be counted only once.',
-          )
-        : failure
-    }
+    const movement = await once((requestKey) => changeStock.mutateAsync({ ...change, requestKey } as StockChange))
+    toast.success(`${ingredient.name}: ${formatQuantity(movement.quantityAfter, ingredient.unit)} in stock.`)
+    onClose()
   }
 
   const form = { onCancel: onClose, locked: unsure }

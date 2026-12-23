@@ -3,7 +3,7 @@ import * as api from '@/api/shifts'
 import { isPrinting } from '@/types/print'
 import { useSave } from './useSave'
 
-const shiftsKey = ['shifts']
+export const shiftsKey = ['shifts']
 
 export function useCurrentShift() {
   return useQuery({ queryKey: [...shiftsKey, 'current'], queryFn: api.getCurrentShift })

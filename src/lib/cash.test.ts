@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { describeDifference, totalOf } from './cash'
+import { changeDue, describeDifference, totalOf, usualNotesFor } from './cash'
+
+describe('payment in cash', () => {
+  it('works out the change exactly', () => {
+    expect(changeDue('4555.98', '5000')).toBe('444.02')
+    expect(changeDue('0.30', '0.3')).toBe('0.00')
+    expect(['4555.97', '', 'abc', '1.234'].map((received) => changeDue('4555.98', received))).toEqual(
+      Array(4).fill(undefined),
+    )
+  })
+
+  it('suggests the exact amount and common notes, each once', () => {
+    expect(usualNotesFor('4555.98')).toEqual(['4555.98', '4600.00', '5000.00'])
+    expect(usualNotesFor('1000.00')).toEqual(['1000.00', '5000.00'])
+  })
+})
 
 describe('drawer cash', () => {
   it('adds up notes and coins', () => {

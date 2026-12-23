@@ -39,6 +39,7 @@ describe('Orders screen', () => {
         return { status: 200, data: pageOf(params.number ? [summary({ status: 'CANCELLED' })] : []) }
       },
       'GET /orders/123/kots': () => ({ status: 200, data: [] }),
+      'GET /orders/123/bill': () => ({ status: 204, data: '' }),
       'GET /orders/123': () => ({
         status: 200,
         data: testOrder({ status: 'CANCELLED', cancelReason: 'Customer left' }),

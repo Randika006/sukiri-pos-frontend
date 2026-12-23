@@ -1,0 +1,155 @@
+import { useFormikContext } from 'formik'
+import { Link } from 'react-router'
+import { AppDialog } from '@/components/common/AppDialog'
+import { DialogForm } from '@/components/common/DialogForm'
+import { FormField } from '@/components/common/FormField'
+import { ListLoading, LoadError } from '@/components/common/ListStates'
+import { Money } from '@/components/common/Money'
+import { Button } from '@/components/ui/button'
+import { usePayOrder } from '@/hooks/useBills'
+import { useSafeRepeat } from '@/hooks/useSafeRepeat'
+import { useCurrentShift } from '@/hooks/useShifts'
+import { changeDue, usualNotesFor } from '@/lib/cash'
+import { formatMoney } from '@/lib/money'
+import { formatOrderNumber } from '@/lib/order'
+import type { PaymentMethod } from '@/types/bill'
+import type { Order } from '@/types/order'
+import { paymentSchema } from '@/validation/order'
+
+type PaymentDialogProps = { order: Order; onClose: () => void }
+
+type Values = { method: PaymentMethod; cashReceived: string; cardReference: string }
+
+export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
+  const shift = useCurrentShift()
+  const ready = shift.data?.status === 'OPEN' && !shift.data.overdue
+
+  return (
+    <AppDialog
+      title={`Pay order ${formatOrderNumber(order.id)}`}
+      description="The whole amount is paid at once, in cash or by card. The bill prints by itself."
+      onClose={onClose}
+    >
+      <p className="flex items-baseline justify-between gap-4 text-lg font-semibold">
+        Total <Money amount={order.total} className="text-2xl" />
+      </p>
+      {shift.isError ? (
+        <LoadError error={shift.error} onRetry={() => shift.refetch()} />
+      ) : shift.isPending ? (
+        <ListLoading label="Checking your shift…" rows={2} />
+      ) : ready ? (
+        <PaymentForm order={order} onClose={onClose} />
+      ) : (
+        <div className="space-y-4">
+          <p>
+            {shift.data
+              ? 'Your shift must be closed first. Then open a new one to take payments.'
+              : 'Open a shift before you take a payment, so that the cash in your drawer is counted.'}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button asChild>
+              <Link to="/shift">Go to Shift</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+    </AppDialog>
+  )
+}
+
+function PaymentForm({ order, onClose }: PaymentDialogProps) {
+  const pay = usePayOrder(order.id)
+  const { once, unsure } = useSafeRepeat()
+  const initialValues: Values = { method: 'CASH', cashReceived: '', cardReference: '' }
+
+  return (
+    <DialogForm
+      initialValues={initialValues}
+      validationSchema={paymentSchema(order.total)}
+      submitLabel={unsure ? 'Try again' : 'Take payment'}
+      pendingLabel="Taking payment…"
+      locked={unsure}
+      onCancel={onClose}
+      onSubmit={async ({ method, cashReceived, cardReference }) => {
+        await once((requestKey) =>
+          pay.mutateAsync({
+            requestKey,
+            method,
+            expectedTotal: order.total,
+            ...(method === 'CASH' ? { cashReceived: cashReceived.trim() } : { cardReference: cardReference.trim() }),
+          }),
+        )
+        onClose()
+      }}
+    >
+      <PaymentFields total={order.total} />
+    </DialogForm>
+  )
+}
+
+const methodNames: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card' }
+
+function PaymentFields({ total }: { total: string }) {
+  const { values, setFieldValue } = useFormikContext<Values>()
+  const change = changeDue(total, values.cashReceived.trim())
+
+  return (
+    <>
+      <div role="group" aria-label="Payment method" className="grid grid-cols-2 gap-2">
+        {(['CASH', 'CARD'] as const).map((method) => (
+          <Button
+            key={method}
+            type="button"
+            variant={method === values.method ? 'default' : 'outline'}
+            aria-pressed={method === values.method}
+            onClick={() => setFieldValue('method', method)}
+          >
+            {methodNames[method]}
+          </Button>
+        ))}
+      </div>
+      {values.method === 'CASH' ? (
+        <>
+          <FormField
+            name="cashReceived"
+            label="Cash received"
+            prefix="Rs."
+            inputMode="decimal"
+            autoComplete="off"
+            className="text-lg"
+          />
+          <div role="group" aria-label="Usual amounts" className="flex flex-wrap gap-2">
+            {usualNotesFor(total).map((amount) => (
+              <Button
+                key={amount}
+                type="button"
+                variant="outline"
+                onClick={() => setFieldValue('cashReceived', amount)}
+              >
+                {amount === total ? 'Exact amount' : formatMoney(amount).replace(/\.00$/, '')}
+              </Button>
+            ))}
+          </div>
+          {/* A preview while typing. The server works out the change that is recorded. */}
+          <p role="status" className="flex min-h-9 items-baseline justify-between gap-4 text-lg font-semibold">
+            {change !== undefined && (
+              <>
+                Change <Money amount={change} className="text-2xl" />
+              </>
+            )}
+          </p>
+        </>
+      ) : (
+        <FormField
+          name="cardReference"
+          label="Reference (optional)"
+          hint="From the card slip. Never enter the card number."
+          autoComplete="off"
+        />
+      )}
+    </>
+  )
+}
