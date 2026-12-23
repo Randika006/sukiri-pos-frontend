@@ -74,6 +74,20 @@ describe('login', () => {
     expect(sent).toEqual({ username: 'nimal', password: 'right-one' })
   })
 
+  it('opens the same order again after a login', async () => {
+    fakeServer({
+      'POST /auth/refresh': () => notLoggedIn,
+      'POST /auth/login': () => session(cashier),
+      'GET /orders/123': () => problem(404, 'NOT_FOUND', 'Order was not found.'),
+    })
+    openApp('/new-order?order=123')
+
+    await userEvent.type(await screen.findByLabelText('Username'), 'nimal')
+    await userEvent.type(screen.getByLabelText('Password'), 'right-one')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+  })
+
   it('does not ask for a login when the server cannot be reached', async () => {
     const { handlers } = fakeServer({
       'POST /auth/refresh': () => {
