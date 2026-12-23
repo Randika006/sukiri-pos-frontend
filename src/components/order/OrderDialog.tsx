@@ -1,11 +1,13 @@
 import { AppDialog } from '@/components/common/AppDialog'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { Money } from '@/components/common/Money'
+import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderStatusBadge } from '@/components/order/OrderStatusBadge'
 import { OrderTotals } from '@/components/order/OrderTotals'
 import { useOrder } from '@/hooks/useOrders'
 import { formatDateTime } from '@/lib/date'
 import { formatOrderNumber, orderPlace } from '@/lib/order'
+import { cn } from '@/lib/utils'
 
 /** Shows one order without changing it */
 export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
@@ -33,7 +35,7 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
           <ul className="divide-y border-y">
             {order.lines.map((line) => (
               <li key={line.id} className="flex justify-between gap-4 py-2">
-                <div className="min-w-0">
+                <div className={cn('min-w-0', line.status === 'CANCELLED' && 'text-muted-foreground line-through')}>
                   <p className="font-medium wrap-anywhere">
                     {line.quantity} × {line.itemName}
                   </p>
@@ -44,11 +46,15 @@ export function OrderDialog({ orderId, onClose }: { orderId: number; onClose: ()
                     </p>
                   )}
                 </div>
-                <Money amount={line.lineTotal} />
+                <Money
+                  amount={line.lineTotal}
+                  className={line.status === 'CANCELLED' ? 'text-muted-foreground line-through' : undefined}
+                />
               </li>
             ))}
           </ul>
           <OrderTotals order={order} />
+          <KitchenTickets orderId={order.id} />
         </div>
       )}
     </AppDialog>

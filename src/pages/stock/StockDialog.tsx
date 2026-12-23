@@ -1,7 +1,7 @@
 import { useFormikContext } from 'formik'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ApiError, toApiError } from '@/api/errors'
+import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import type { StockChange } from '@/api/stock'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
@@ -35,7 +35,7 @@ export function StockDialog({ ingredient, onClose }: StockDialogProps) {
     } catch (error) {
       const failure = toApiError(error)
       // Without a clear answer the change may have been saved. Its details must stay the same until it is known.
-      const answerLost = failure.code === 'NETWORK_ERROR' || failure.code === 'UNKNOWN_ERROR'
+      const answerLost = isAnswerLost(failure)
       setUnsure(answerLost)
       throw answerLost
         ? new ApiError(

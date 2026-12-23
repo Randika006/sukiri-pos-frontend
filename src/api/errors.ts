@@ -39,3 +39,9 @@ export function toApiError(error: unknown): ApiError {
   }
   return new ApiError('UNKNOWN_ERROR', 'Something went wrong. Please try again.')
 }
+
+/** True when it is not known whether the server did what was asked */
+export function isAnswerLost(error: unknown): boolean {
+  const { code } = toApiError(error)
+  return code === 'NETWORK_ERROR' || code === 'UNKNOWN_ERROR'
+}

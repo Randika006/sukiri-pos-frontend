@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/api/orders'
-import { toApiError } from '@/api/errors'
+import { isAnswerLost, toApiError } from '@/api/errors'
 import { useApproval } from '@/hooks/useApproval'
 import { readOrder, reloadOrder, storeOrder, useOrder } from '@/hooks/useOrders'
+import { ingredientsKey } from '@/hooks/useStock'
 import type { Item } from '@/types/menu'
 import type { Order, OrderCustomer, OrderLine, OrderType } from '@/types/order'
 
@@ -25,6 +26,8 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
   const orderId = useRef(savedId)
   /** A new order whose answer was lost. It may exist, so it is asked for again before anything else. */
   const unanswered = useRef<api.NewOrder>(undefined)
+  /** Kept until it is certain whether the ticket was issued, so that pressing Send again cannot issue a second one */
+  const sendKey = useRef<string>(undefined)
   const onScreen = useRef(false)
 
   useEffect(() => {
@@ -76,9 +79,8 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
       }
       return repeated ? await addTo(created, item) : created
     } catch (error) {
-      const { code } = toApiError(error)
       if (orderId.current === undefined) {
-        unanswered.current = code === 'NETWORK_ERROR' || code === 'UNKNOWN_ERROR' ? request : undefined
+        unanswered.current = isAnswerLost(error) ? request : undefined
       }
       throw error
     }
@@ -89,6 +91,21 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
     return line && line.quantity < 999
       ? api.updateOrderLine(order.id, line.id, { quantity: line.quantity + 1, notes: '' })
       : api.addOrderLine(order.id, { requestKey: crypto.randomUUID(), itemId: item.id, quantity: 1 })
+  }
+
+  async function send(): Promise<Order> {
+    sendKey.current ??= crypto.randomUUID()
+    try {
+      const sent = await api.sendOrder(current().id, sendKey.current)
+      sendKey.current = undefined
+      void queryClient.invalidateQueries({ queryKey: ingredientsKey })
+      return sent
+    } catch (error) {
+      if (!isAnswerLost(error)) {
+        sendKey.current = undefined
+      }
+      throw error
+    }
   }
 
   const saveLine = (lineId: number, line: { quantity: number; notes: string }) =>
@@ -123,6 +140,10 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
           customerId: chosen?.id ?? null,
         })
       }),
-    cancel: (reason: string) => mutateAsync(() => api.cancelOrder(current().id, reason)),
+    send: () => mutateAsync(send),
+    cancelLine: (lineId: number, reason: string) =>
+      mutateAsync(() => withApproval((approval) => api.cancelOrderLine(current().id, lineId, reason, approval))),
+    cancel: (reason: string) =>
+      mutateAsync(() => withApproval((approval) => api.cancelOrder(current().id, reason, approval))),
   }
 }

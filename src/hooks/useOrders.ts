@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query'
 import * as api from '@/api/orders'
 import type { Order } from '@/types/order'
+import { kotsKey } from './useKots'
 
 const orderKey = (id: number | undefined) => ['order', id]
 const ordersKey = ['orders']
@@ -33,6 +34,7 @@ export function readOrder(queryClient: QueryClient, id: number): Order | undefin
 export function storeOrder(queryClient: QueryClient, order: Order) {
   queryClient.setQueryData(orderKey(order.id), order)
   void queryClient.invalidateQueries({ queryKey: ordersKey })
+  void queryClient.invalidateQueries({ queryKey: [...kotsKey, order.id] })
 }
 
 /** After a failure, what is shown may be out of date. */

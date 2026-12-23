@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import * as api from '@/api/stock'
 import { useSave } from './useSave'
 
-const ingredientsKey = ['ingredients']
+export const ingredientsKey = ['ingredients']
 const movementsKey = ['movements']
 
 export function useIngredients() {
