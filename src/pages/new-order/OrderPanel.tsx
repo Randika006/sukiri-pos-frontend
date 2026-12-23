@@ -1,4 +1,4 @@
-import { Ban, Banknote, ChefHat, Minus, Pencil, Percent, Plus, Printer, Trash2, UserRound, X } from 'lucide-react'
+import { Ban, Banknote, ChefHat, Eye, Minus, Pencil, Percent, Plus, Printer, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
@@ -6,6 +6,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { IconButton } from '@/components/common/IconButton'
 import { Money } from '@/components/common/Money'
+import { CustomerPicker } from '@/components/customer/CustomerPicker'
+import { BillPreviewDialog } from '@/components/order/BillPreviewDialog'
 import { BillSection } from '@/components/order/BillSection'
 import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderTotals } from '@/components/order/OrderTotals'
@@ -20,7 +22,6 @@ import { cn } from '@/lib/utils'
 import type { Order, OrderCustomer, OrderLine, OrderType } from '@/types/order'
 import { tableSchema } from '@/validation/order'
 import { CancelDialog } from './CancelDialog'
-import { CustomerPicker } from './CustomerPicker'
 import { DiscountDialog } from './DiscountDialog'
 import { LineDialog } from './LineDialog'
 import { OpenOrders } from './OpenOrders'
@@ -184,7 +185,14 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         </div>
       )}
 
-      {dialog?.kind === 'customer' && <CustomerPicker onChoose={chooseCustomer} onClose={close} />}
+      {dialog?.kind === 'customer' && (
+        <CustomerPicker
+          description="An order does not need a customer."
+          canAdd
+          onChoose={chooseCustomer}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === 'discount' && order && (
         <DiscountDialog
           title="Discount on the order"
@@ -275,15 +283,15 @@ function useScrollToChange(order: Order | undefined) {
 
 function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void }) {
   const printBill = usePrintBill(orderId)
+  const [previewing, setPreviewing] = useState(false)
   return (
-    <div className="grid grid-cols-[3fr_2fr] gap-2 md:max-lg:grid-cols-1">
-      <Button size="lg" className="px-3" onClick={onPay}>
+    <div className="grid grid-cols-[1fr_auto] gap-x-1 gap-y-2">
+      <Button size="lg" className="col-span-2" onClick={onPay}>
         <Banknote aria-hidden="true" />
         Take payment
       </Button>
       <Button
         variant="outline"
-        className="h-12 px-3"
         disabled={printBill.isPending}
         onClick={() =>
           printBill.mutate(undefined, {
@@ -294,6 +302,8 @@ function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void })
         <Printer aria-hidden="true" />
         Print bill
       </Button>
+      <IconButton icon={Eye} label="Preview the bill" onClick={() => setPreviewing(true)} />
+      {previewing && <BillPreviewDialog orderId={orderId} onClose={() => setPreviewing(false)} />}
     </div>
   )
 }

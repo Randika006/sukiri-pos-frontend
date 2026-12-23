@@ -16,6 +16,15 @@ export function useBill(orderId: number) {
   })
 }
 
+/** Asked for afresh each time it is opened */
+export function useBillPreview(orderId: number) {
+  return useQuery({
+    queryKey: [...billsKey, orderId, 'preview'],
+    queryFn: () => api.previewBill(orderId),
+    gcTime: 0,
+  })
+}
+
 export function usePrintBill(orderId: number) {
   const queryClient = useQueryClient()
   return useMutation({
