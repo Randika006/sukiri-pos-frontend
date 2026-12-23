@@ -39,6 +39,7 @@ function orderServer(saved?: Order) {
     'GET /items': () => ({ status: 200, data: pageOf([kottu, rice, soldOut, noRecipe]) }),
     'GET /orders/123': () => ({ status: 200, data: order }),
     'GET /orders/123/kots': () => ({ status: 200, data: [] }),
+    'GET /orders/123/bill': () => ({ status: 204, data: '' }),
     'POST /orders': () => reply(testOrder(), 201),
     'POST /orders/123/lines': ({ body }) => {
       const { itemId } = body as { itemId: number }

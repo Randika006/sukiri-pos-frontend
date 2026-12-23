@@ -1,4 +1,4 @@
-import { Ban, ChefHat, Minus, Pencil, Percent, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { Ban, Banknote, ChefHat, Minus, Pencil, Percent, Plus, Printer, Trash2, UserRound, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
@@ -6,12 +6,14 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { IconButton } from '@/components/common/IconButton'
 import { Money } from '@/components/common/Money'
+import { BillSection } from '@/components/order/BillSection'
 import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { OrderTotals } from '@/components/order/OrderTotals'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { usePrintBill } from '@/hooks/useBills'
 import { formatOrderNumber } from '@/lib/order'
 import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -21,6 +23,7 @@ import { CancelDialog } from './CancelDialog'
 import { CustomerPicker } from './CustomerPicker'
 import { DiscountDialog } from './DiscountDialog'
 import { LineDialog } from './LineDialog'
+import { PaymentDialog } from './PaymentDialog'
 import type { Draft, useOrderEditor } from './useOrderEditor'
 
 type OrderPanelProps = {
@@ -32,7 +35,7 @@ type OrderPanelProps = {
 }
 
 type LineDialogKind = 'line' | 'lineDiscount' | 'cancelLine'
-type OpenDialog = { kind: 'customer' | 'discount' | 'cancel' } | { kind: LineDialogKind; lineId: number }
+type OpenDialog = { kind: 'customer' | 'discount' | 'cancel' | 'payment' } | { kind: LineDialogKind; lineId: number }
 
 const typeNames: Record<OrderType, string> = { DINE_IN: 'Dine-in', TAKEAWAY: 'Takeaway' }
 
@@ -45,6 +48,9 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
     dialog && 'lineId' in dialog ? order?.lines.find(({ id }) => id === dialog.lineId) : undefined
 
   const toSend = order?.lines.filter(({ status }) => status === 'PENDING').length ?? 0
+
+  // Everything must be with the kitchen before the customer is asked to pay (ORD-05).
+  const canBill = toSend === 0 && order?.lines.some(({ status }) => status === 'SENT')
 
   async function send(order: Order) {
     setSendFailure(undefined)
@@ -129,6 +135,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
               {order.status === 'DRAFT' ? 'Send to kitchen' : `Send ${toSend} more to kitchen`}
             </Button>
           )}
+          {canBill && <BillButtons orderId={order.id} onPay={() => setDialog({ kind: 'payment' })} />}
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
@@ -142,10 +149,8 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
               Cancel order
             </Button>
           </div>
+          <BillSection orderId={order.id} />
           <KitchenTickets orderId={order.id} />
-          {order.status === 'SENT' && (
-            <p className="text-sm text-muted-foreground">The bill and payment have not been built yet.</p>
-          )}
         </>
       )}
 
@@ -169,6 +174,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
       {dialog?.kind === 'line' && chosenLine && (
         <LineDialog line={chosenLine} onSave={(changes) => editor.saveLine(chosenLine.id, changes)} onClose={close} />
       )}
+      {dialog?.kind === 'payment' && order && <PaymentDialog order={order} onClose={close} />}
       {dialog?.kind === 'cancelLine' && chosenLine && (
         <CancelDialog
           title={`Cancel ${chosenLine.quantity} × ${chosenLine.itemName}?`}
@@ -202,6 +208,30 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         />
       )}
     </aside>
+  )
+}
+
+function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void }) {
+  const printBill = usePrintBill(orderId)
+  return (
+    <div className="grid gap-2">
+      <Button size="lg" onClick={onPay}>
+        <Banknote aria-hidden="true" />
+        Take payment
+      </Button>
+      <Button
+        variant="outline"
+        disabled={printBill.isPending}
+        onClick={() =>
+          printBill.mutate(undefined, {
+            onError: (error) => toast.error(`The bill was not printed. ${toApiError(error).message}`),
+          })
+        }
+      >
+        <Printer aria-hidden="true" />
+        Print bill
+      </Button>
+    </div>
   )
 }
 

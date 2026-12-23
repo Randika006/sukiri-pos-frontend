@@ -1,0 +1,38 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import * as api from '@/api/bills'
+import { isPrinting } from '@/types/print'
+import { reloadOrder, storeOrder } from './useOrders'
+import { shiftsKey } from './useShifts'
+
+export const billsKey = ['bills']
+
+/** Asks again every second while the bill is still being printed. */
+export function useBill(orderId: number) {
+  return useQuery({
+    queryKey: [...billsKey, orderId],
+    queryFn: () => api.getBill(orderId),
+    refetchInterval: ({ state }) => (isPrinting(state.data?.lastPrint) ? 1000 : false),
+  })
+}
+
+export function usePrintBill(orderId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.printBill(orderId),
+    onSuccess: (bill) => queryClient.setQueryData([...billsKey, orderId], bill),
+    onError: () => reloadOrder(queryClient, orderId),
+  })
+}
+
+export function usePayOrder(orderId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payment: api.NewPayment) => api.payOrder(orderId, payment),
+    onSuccess: (order) => {
+      storeOrder(queryClient, order)
+      void queryClient.invalidateQueries({ queryKey: shiftsKey })
+    },
+    // Another till may have changed or paid it.
+    onError: () => reloadOrder(queryClient, orderId),
+  })
+}
