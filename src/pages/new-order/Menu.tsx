@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { EmptyState, ListLoading, LoadError } from '@/components/common/ListStates'
 import { Money } from '@/components/common/Money'
 import { SearchBox } from '@/components/common/SearchBox'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useMenu } from '@/hooks/useMenu'
 import { photoUrl } from '@/lib/photo'
@@ -30,7 +31,7 @@ export function Menu({ onChoose }: { onChoose: (item: Item) => void }) {
   const filters = [{ id: undefined, name: 'All' }, ...categories]
 
   return (
-    <section aria-label="Menu" className="min-w-0 space-y-4">
+    <section aria-label="Menu" className="flex min-h-0 min-w-0 flex-col gap-4">
       <SearchBox label="Search the menu" value={search} onChange={setSearch} />
       <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
         {filters.map(({ id, name }) => (
@@ -44,20 +45,23 @@ export function Menu({ onChoose }: { onChoose: (item: Item) => void }) {
           </Button>
         ))}
       </div>
-      {shown.length === 0 && (
-        <EmptyState icon={Utensils} title={items.length === 0 ? 'The menu is empty' : 'No items found'}>
-          {items.length === 0
-            ? 'An admin can add items and their recipes on the Items screen.'
-            : 'Try a different name or category.'}
-        </EmptyState>
-      )}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-        {shown.map((item) => (
-          <li key={item.id}>
-            <MenuButton item={item} onChoose={() => onChoose(item)} />
-          </li>
-        ))}
-      </ul>
+      {/* On tills only this part scrolls. The padding leaves room for the focus ring. */}
+      <div className="min-h-0 till:-m-1 till:overflow-y-auto till:p-1">
+        {shown.length === 0 && (
+          <EmptyState icon={Utensils} title={items.length === 0 ? 'The menu is empty' : 'No items found'}>
+            {items.length === 0
+              ? 'An admin can add items and their recipes on the Items screen.'
+              : 'Try a different name or category.'}
+          </EmptyState>
+        )}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+          {shown.map((item) => (
+            <li key={item.id}>
+              <MenuButton item={item} onChoose={() => onChoose(item)} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
@@ -86,7 +90,11 @@ function MenuButton({ item, onChoose }: { item: Item; onChoose: () => void }) {
       )}
       <span className="flex flex-1 flex-col justify-between gap-2 p-3">
         <span className="line-clamp-3 font-medium wrap-anywhere">{item.name}</span>{' '}
-        <span className="text-sm">{problem ?? <Money amount={item.price} />}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          {problem ?? <Money amount={item.price} />}
+          {/* Only a warning: the kitchen may just have received some. */}
+          {!problem && !item.inStock && <Badge variant="warning">Out of stock</Badge>}
+        </span>
       </span>
     </button>
   )

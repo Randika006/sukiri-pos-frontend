@@ -22,6 +22,8 @@ export type Item = {
   active: boolean
   /** An item without a recipe cannot be sold. */
   hasRecipe: boolean
+  /** False when an ingredient is too low for even one serving */
+  inStock: boolean
   /** Null when it has no photo */
   imageId: string | null
   version: number

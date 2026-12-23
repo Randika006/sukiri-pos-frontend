@@ -17,6 +17,7 @@ const chickenKottu: Item = {
   available: true,
   active: true,
   hasRecipe: true,
+  inStock: true,
   imageId: null,
   version: 4,
 }
@@ -103,7 +104,7 @@ describe('Items screen', () => {
     await userEvent.type(dialog.getByLabelText('Price'), '1,200')
     await userEvent.click(dialog.getByRole('button', { name: 'Add item' }))
     expect(await dialog.findByText('Choose a category.')).toBeInTheDocument()
-    expect(dialog.getByText(/Enter an amount in rupees without commas/)).toBeInTheDocument()
+    expect(dialog.getByText(/Enter an amount in rupees such as/)).toBeInTheDocument()
     expect(sentItem).toBeUndefined()
 
     await userEvent.selectOptions(dialog.getByLabelText('Category'), 'Kottu')

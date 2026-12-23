@@ -78,6 +78,7 @@ export function DiscountDialog({ title, discount, onSave, onClose }: DiscountDia
             <FormField
               name="value"
               label="Discount"
+              autoFocus
               inputMode="decimal"
               autoComplete="off"
               {...(values.type === 'PERCENT' ? { suffix: '%' } : { prefix: 'Rs.' })}

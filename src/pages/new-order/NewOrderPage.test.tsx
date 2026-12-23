@@ -97,7 +97,8 @@ describe('New order screen', () => {
     expect(totals).toHaveTextContent('VAT (18%)Rs. 237.60')
     expect(totals).toHaveTextContent('TotalRs. 1,557.60')
     expect(totals).not.toHaveTextContent('Discount')
-    expect(screen.getByRole('button', { name: 'Takeaway' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Takeaway' })).not.toBeInTheDocument()
+    expect(screen.getByText(/To change the type, cancel it/)).toBeInTheDocument()
   })
 
   it('never loses quick taps', async () => {
@@ -240,6 +241,8 @@ describe('New order screen', () => {
 
     await tap('Cancel order')
     expect(screen.getByText(/no stock was used/)).toBeInTheDocument()
+    await tap('Keep order')
+    await tap('Cancel order')
     await tap('Cancel the order')
     expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Start another order' }))
@@ -485,6 +488,7 @@ describe('New order screen', () => {
 
     await tap('Cancel Chicken Kottu')
     expect(screen.getByText(/stock is not put back/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep item' })).toBeInTheDocument()
     await tap('Cancel the item')
     expect(await screen.findByText('Enter the reason.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Reason'), 'Changed their mind')
@@ -500,5 +504,42 @@ describe('New order screen', () => {
       reason: 'Changed their mind',
       approval: { username: 'kamala', password: 'secret' },
     })
+  })
+
+  it('offers open orders on an empty screen, one tap away', async () => {
+    const { handlers } = orderServer(testOrder({ tableRef: '5' }))
+    let asked: unknown
+    handlers['GET /orders'] = ({ params }) => {
+      asked = params
+      return {
+        status: 200,
+        data: pageOf([{ ...testOrder({ tableRef: '5' }), customerName: null, overdue: false }]),
+      }
+    }
+    openApp('/new-order')
+
+    const open = within(await screen.findByRole('region', { name: 'Open orders' }))
+    expect(asked).toMatchObject({ open: true })
+    await userEvent.click(open.getByRole('link', { name: 'Dine-in, table 5 000123 Rs. 1,557.60 Not sent' }))
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Open orders' })).not.toBeInTheDocument()
+  })
+
+  it('warns about an item that has run out of ingredients, but lets it be ordered', async () => {
+    const { handlers } = orderServer()
+    handlers['GET /items'] = () => ({ status: 200, data: pageOf([testItem({ inStock: false }), rice]) })
+    openApp('/new-order')
+
+    expect(await screen.findByRole('button', { name: /Seafood/ })).not.toHaveTextContent('Out of stock')
+    await tap(/Chicken Kottu.*Out of stock/)
+    expect(await screen.findByRole('heading', { name: 'Order 000123' })).toBeInTheDocument()
+  })
+
+  it('starts a discount in the box for its value', async () => {
+    orderServer(testOrder())
+    openApp('/new-order?order=123')
+
+    await tap('Discount')
+    expect(screen.getByRole('textbox', { name: 'Discount' })).toHaveFocus()
   })
 })
