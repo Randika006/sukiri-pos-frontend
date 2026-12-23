@@ -3,6 +3,8 @@ import { apiClient } from '@/api/client'
 import { authClient } from '@/api/session'
 import type { PageOf } from '@/types/api'
 import type { User } from '@/types/auth'
+import type { Item } from '@/types/menu'
+import type { Order } from '@/types/order'
 import type { Settings } from '@/types/settings'
 import type { Ingredient } from '@/types/stock'
 
@@ -97,6 +99,64 @@ export function testSettings(changes: Partial<Settings> = {}): Settings {
     ssclRate: '2.50',
     ssclLiableShare: '100.00',
     version: 3,
+    ...changes,
+  }
+}
+
+export function testItem(changes: Partial<Item> = {}): Item {
+  return {
+    id: 1,
+    name: 'Chicken Kottu',
+    categoryId: 1,
+    categoryName: 'Kottu',
+    price: '1200.00',
+    description: null,
+    available: true,
+    active: true,
+    hasRecipe: true,
+    version: 0,
+    ...changes,
+  }
+}
+
+export function testOrder(changes: Partial<Order> = {}): Order {
+  return {
+    id: 123,
+    orderType: 'DINE_IN',
+    tableRef: null,
+    customer: null,
+    status: 'DRAFT',
+    lines: [testLine()],
+    discount: null,
+    grossSubtotal: '1200.00',
+    lineDiscountTotal: '0.00',
+    orderDiscountAmount: '0.00',
+    netSubtotal: '1200.00',
+    serviceChargeRate: '10.00',
+    serviceCharge: '120.00',
+    vatRate: '18.00',
+    vat: '237.60',
+    total: '1557.60',
+    pricesIncludeServiceCharge: false,
+    pricesIncludeVat: false,
+    cancelReason: null,
+    createdBy: 'Nimal',
+    createdAt: '2026-12-23T14:12:00Z',
+    ...changes,
+  }
+}
+
+export function testLine(changes: Partial<Order['lines'][number]> = {}): Order['lines'][number] {
+  return {
+    id: 1,
+    itemId: 1,
+    itemName: 'Chicken Kottu',
+    unitPrice: '1200.00',
+    quantity: 1,
+    notes: null,
+    status: 'PENDING',
+    discount: null,
+    lineTotal: '1200.00',
     ...changes,
   }
 }

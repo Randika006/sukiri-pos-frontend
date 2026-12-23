@@ -11,6 +11,17 @@ export function useCategories() {
   return useQuery({ queryKey: categoriesKey, queryFn: () => api.listCategories(true) })
 }
 
+/** What can be ordered: active categories that have items, and their items */
+export function useMenu() {
+  return useQuery({
+    queryKey: [...itemsKey, 'menu'],
+    queryFn: async () => {
+      const [categories, items] = await Promise.all([api.listCategories(false), api.listMenuItems()])
+      return { categories: categories.filter(({ id }) => items.some((item) => item.categoryId === id)), items }
+    },
+  })
+}
+
 export function useItems(search: api.ItemSearch) {
   return useQuery({
     queryKey: [...itemsKey, search],
