@@ -1,5 +1,5 @@
 import { Ban, Banknote, ChefHat, Minus, Pencil, Percent, Plus, Printer, Trash2, UserRound, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { toApiError } from '@/api/errors'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -23,6 +23,7 @@ import { CancelDialog } from './CancelDialog'
 import { CustomerPicker } from './CustomerPicker'
 import { DiscountDialog } from './DiscountDialog'
 import { LineDialog } from './LineDialog'
+import { OpenOrders } from './OpenOrders'
 import { PaymentDialog } from './PaymentDialog'
 import type { Draft, useOrderEditor } from './useOrderEditor'
 
@@ -43,6 +44,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
   const [dialog, setDialog] = useState<OpenDialog>()
   const [sending, setSending] = useState(false)
   const [sendFailure, setSendFailure] = useState<{ order: Order; message: string }>()
+  const scroller = useScrollToChange(order)
   const close = () => setDialog(undefined)
   const { orderType, tableRef, customer } = order ?? draft
   const chosenLine =
@@ -77,59 +79,80 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
 
   return (
     <aside
+      id="order"
       aria-label="Order"
       aria-busy={editor.isPending}
-      className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 md:sticky md:top-0 md:max-h-[calc(100dvh-3rem)] md:self-start md:overflow-y-auto"
+      className="flex min-w-0 flex-col rounded-xl border bg-card md:self-start till:max-h-full till:overflow-hidden"
     >
-      <div role="group" aria-label="Order type" className="grid grid-cols-2 gap-2">
-        {(['DINE_IN', 'TAKEAWAY'] as const).map((type) => (
+      {/* On tills only this part scrolls, so the total and the buttons below it are always in view. */}
+      <div ref={scroller} className="flex min-h-0 flex-col gap-4 p-4 till:overflow-y-auto">
+        {order ? (
+          <p className="text-sm">
+            <span className="font-semibold">{typeNames[orderType]} order.</span>{' '}
+            <span className="text-muted-foreground">To change the type, cancel it and start again.</span>
+          </p>
+        ) : (
+          <div role="group" aria-label="Order type" className="grid grid-cols-2 gap-2">
+            {(['DINE_IN', 'TAKEAWAY'] as const).map((type) => (
+              <Button
+                key={type}
+                variant={type === orderType ? 'default' : 'outline'}
+                aria-pressed={type === orderType}
+                onClick={() => onDraftChange({ ...draft, orderType: type })}
+              >
+                {typeNames[type]}
+              </Button>
+            ))}
+          </div>
+        )}
+        {orderType === 'DINE_IN' && (
+          <TableField
+            key={tableRef}
+            saved={tableRef ?? ''}
+            onSave={(table) =>
+              order ? editor.saveDetails({ tableRef: table }) : onDraftChange({ ...draft, tableRef: table })
+            }
+          />
+        )}
+        <div className="flex items-center gap-1">
           <Button
-            key={type}
-            variant={type === orderType ? 'default' : 'outline'}
-            aria-pressed={type === orderType}
-            disabled={order !== undefined && type !== orderType}
-            title={order && type !== orderType ? 'To change the type, cancel this order and start again.' : undefined}
-            onClick={() => !order && onDraftChange({ ...draft, orderType: type })}
+            variant="outline"
+            className="min-w-0 flex-1 justify-start"
+            onClick={() => setDialog({ kind: 'customer' })}
           >
-            {typeNames[type]}
+            <UserRound aria-hidden="true" />
+            <span className="truncate">
+              {customer ? `${customer.name}, ${formatPhone(customer.phone)}` : 'Walk-in customer'}
+            </span>
           </Button>
-        ))}
-      </div>
-      {orderType === 'DINE_IN' && (
-        <TableField
-          key={tableRef}
-          saved={tableRef ?? ''}
-          onSave={(table) =>
-            order ? editor.saveDetails({ tableRef: table }) : onDraftChange({ ...draft, tableRef: table })
-          }
-        />
-      )}
-      <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          className="min-w-0 flex-1 justify-start"
-          onClick={() => setDialog({ kind: 'customer' })}
-        >
-          <UserRound aria-hidden="true" />
-          <span className="truncate">
-            {customer ? `${customer.name}, ${formatPhone(customer.phone)}` : 'Walk-in customer'}
-          </span>
-        </Button>
-        {customer && <IconButton icon={X} label={`Remove ${customer.name}`} onClick={() => chooseCustomer(null)} />}
-      </div>
+          {customer && <IconButton icon={X} label={`Remove ${customer.name}`} onClick={() => chooseCustomer(null)} />}
+        </div>
 
-      {!order || order.lines.length === 0 ? (
-        <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
-      ) : (
-        <ul aria-label="Items in the order" className="divide-y border-y">
-          {order.lines.map((line) => (
-            <LineRow key={line.id} line={line} editor={editor} onOpen={(kind) => setDialog({ kind, lineId: line.id })} />
-          ))}
-        </ul>
-      )}
+        {!order || order.lines.length === 0 ? (
+          <p className="py-6 text-center text-muted-foreground">Tap an item to add it.</p>
+        ) : (
+          <ul aria-label="Items in the order" className="divide-y border-y">
+            {order.lines.map((line) => (
+              <LineRow
+                key={line.id}
+                line={line}
+                editor={editor}
+                onOpen={(kind) => setDialog({ kind, lineId: line.id })}
+              />
+            ))}
+          </ul>
+        )}
+        {!order && <OpenOrders />}
+        {order && (
+          <>
+            <BillSection orderId={order.id} />
+            <KitchenTickets orderId={order.id} />
+          </>
+        )}
+      </div>
 
       {order && (
-        <>
+        <div className="flex shrink-0 flex-col gap-2 border-t p-4 pt-3">
           <OrderTotals order={order} />
           {/* A failure is about the order as it was. Any change to it may have solved the problem. */}
           {sendFailure?.order === order && <ErrorMessage>{sendFailure.message}</ErrorMessage>}
@@ -158,9 +181,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
               Cancel order
             </Button>
           </div>
-          <BillSection orderId={order.id} />
-          <KitchenTickets orderId={order.id} />
-        </>
+        </div>
       )}
 
       {dialog?.kind === 'customer' && <CustomerPicker onChoose={chooseCustomer} onClose={close} />}
@@ -188,6 +209,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         <CancelDialog
           title={`Cancel ${chosenLine.quantity} × ${chosenLine.itemName}?`}
           submitLabel="Cancel the item"
+          keepLabel="Keep item"
           onCancelled={(reason) => editor.cancelLine(chosenLine.id, reason)}
           onClose={close}
         />
@@ -196,6 +218,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
         <CancelDialog
           title={`Cancel order ${formatOrderNumber(order.id)}?`}
           submitLabel="Cancel the order"
+          keepLabel="Keep order"
           onCancelled={async (reason) => {
             await editor.cancel(reason)
             toast.success(`Order ${formatOrderNumber(order.id)} was cancelled.`)
@@ -208,6 +231,7 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
           title={`Cancel order ${formatOrderNumber(order.id)}?`}
           description="Nothing was sent to the kitchen, so no stock was used. A cancelled order cannot be opened again."
           confirmLabel="Cancel the order"
+          cancelLabel="Keep order"
           pendingLabel="Cancelling…"
           onConfirm={async () => {
             await editor.cancel('')
@@ -220,16 +244,46 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
   )
 }
 
+/** Shows the line that was just added or changed. It moves only the list, never the page, which on a phone shows the menu. */
+function useScrollToChange(order: Order | undefined) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const before = useRef<Map<number, number>>(undefined)
+
+  useEffect(() => {
+    if (!order) {
+      return
+    }
+    const earlier = before.current
+    before.current = new Map(order.lines.map(({ id, quantity }) => [id, quantity]))
+    const changed = earlier && order.lines.find(({ id, quantity }) => earlier.get(id) !== quantity)
+    const list = scroller.current
+    const row = changed && list?.querySelector<HTMLElement>(`[data-line="${changed.id}"]`)
+    if (!row) {
+      return
+    }
+    const view = list!.getBoundingClientRect()
+    const { top, bottom } = row.getBoundingClientRect()
+    if (bottom > view.bottom) {
+      list!.scrollTop += bottom - view.bottom
+    } else if (top < view.top) {
+      list!.scrollTop -= view.top - top
+    }
+  }, [order])
+
+  return scroller
+}
+
 function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void }) {
   const printBill = usePrintBill(orderId)
   return (
-    <div className="grid gap-2">
-      <Button size="lg" onClick={onPay}>
+    <div className="grid grid-cols-[3fr_2fr] gap-2 md:max-lg:grid-cols-1">
+      <Button size="lg" className="px-3" onClick={onPay}>
         <Banknote aria-hidden="true" />
         Take payment
       </Button>
       <Button
         variant="outline"
+        className="h-12 px-3"
         disabled={printBill.isPending}
         onClick={() =>
           printBill.mutate(undefined, {
@@ -308,7 +362,7 @@ function LineRow({ line, editor, onOpen }: LineRowProps) {
   const pending = line.status === 'PENDING'
   const cancelled = line.status === 'CANCELLED'
   return (
-    <li className="space-y-1 py-3">
+    <li data-line={line.id} className="space-y-1 py-3">
       <div className="flex justify-between gap-3">
         <span className={cn('font-medium wrap-anywhere', cancelled && 'text-muted-foreground line-through')}>
           {line.itemName}

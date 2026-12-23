@@ -6,7 +6,8 @@ export type AuthState =
   | { status: 'loading' }
   /** The server could not be reached, so it is not known whether someone is logged in. */
   | { status: 'unavailable'; error: ApiError }
-  | { status: 'loggedOut' }
+  /** `left` is true after pressing Log out. The next user is then probably someone else. */
+  | { status: 'loggedOut'; left?: boolean }
   | { status: 'loggedIn'; user: User }
 
 export type Auth = {

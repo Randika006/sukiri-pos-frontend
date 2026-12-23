@@ -6,12 +6,13 @@ import { cancelSchema } from '@/validation/order'
 type CancelDialogProps = {
   title: string
   submitLabel: string
+  keepLabel: string
   onCancelled: (reason: string) => Promise<unknown>
   onClose: () => void
 }
 
 /** For something the kitchen already has. The admin's approval is asked for after this. */
-export function CancelDialog({ title, submitLabel, onCancelled, onClose }: CancelDialogProps) {
+export function CancelDialog({ title, submitLabel, keepLabel, onCancelled, onClose }: CancelDialogProps) {
   return (
     <AppDialog
       title={title}
@@ -22,6 +23,8 @@ export function CancelDialog({ title, submitLabel, onCancelled, onClose }: Cance
         initialValues={{ reason: '' }}
         validationSchema={cancelSchema}
         submitLabel={submitLabel}
+        cancelLabel={keepLabel}
+        destructive
         pendingLabel="Cancelling…"
         onCancel={onClose}
         onSubmit={async ({ reason }) => {

@@ -1,8 +1,6 @@
-import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCurrentUser } from '@/context/auth-context'
-import { today } from '@/lib/date'
 import { DayEndView } from './DayEndView'
 import { LowStockView } from './LowStockView'
 import { RevenueView } from './RevenueView'
@@ -13,7 +11,6 @@ const views = { revenue: 'Revenue', 'day-end': 'Day end', 'low-stock': 'Low stoc
 export function ReportsPage() {
   const isAdmin = useCurrentUser().role === 'ADMIN'
   const [params, setParams] = useSearchParams()
-  const [date, setDate] = useState(() => today())
   const wanted = params.get('view') ?? ''
 
   return (
@@ -33,10 +30,10 @@ export function ReportsPage() {
             ))}
           </TabsList>
           <TabsContent value="revenue">
-            <RevenueView date={date} onDateChange={setDate} />
+            <RevenueView />
           </TabsContent>
           <TabsContent value="day-end">
-            <DayEndView key={date} date={date} onDateChange={setDate} />
+            <DayEndView />
           </TabsContent>
           <TabsContent value="low-stock">
             <LowStockView />

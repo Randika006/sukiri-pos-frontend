@@ -49,7 +49,7 @@ export function UsersPage() {
         </div>
       )}
       {users.data && (
-        <Table>
+        <Table className="fold-rows">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
@@ -68,8 +68,8 @@ export function UsersPage() {
                   {user.fullName}
                   {user.id === currentUser.id && ' (you)'}
                 </TableCell>
-                <TableCell>{user.username}</TableCell>
-                <TableCell>{roleNames[user.role]}</TableCell>
+                <TableCell data-label="Username">{user.username}</TableCell>
+                <TableCell data-label="Role">{roleNames[user.role]}</TableCell>
                 <TableCell>
                   <Badge variant={user.active ? 'secondary' : 'outline'}>
                     {user.active ? 'Active' : 'Inactive'}

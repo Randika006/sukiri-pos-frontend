@@ -13,6 +13,9 @@ type DialogFormProps<Values> = {
   onCancel: () => void
   submitLabel: string
   pendingLabel?: string
+  cancelLabel?: string
+  /** Red, for what cannot be undone */
+  destructive?: boolean
   /** Stops changes to the fields. The form can still be sent. */
   locked?: boolean
   /** For what cannot be undone: Enter goes to the next box instead of saving */
@@ -27,6 +30,8 @@ export function DialogForm<Values extends FormikValues>({
   onCancel,
   submitLabel,
   pendingLabel = 'Saving…',
+  cancelLabel = 'Cancel',
+  destructive = false,
   locked = false,
   enterMovesOn = false,
   children,
@@ -53,9 +58,9 @@ export function DialogForm<Values extends FormikValues>({
           <ErrorMessage>{form.status}</ErrorMessage>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onCancel} disabled={form.isSubmitting}>
-              Cancel
+              {cancelLabel}
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" variant={destructive ? 'destructive' : 'default'} disabled={form.isSubmitting}>
               {form.isSubmitting ? pendingLabel : submitLabel}
             </Button>
           </div>

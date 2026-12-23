@@ -24,7 +24,10 @@ export function RequireLogin() {
         </CenteredCard>
       )
     case 'loggedOut':
-      return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+      // After a login that ended by itself, the same person goes on where they were.
+      return (
+        <Navigate to="/login" replace state={state.left ? null : { from: location.pathname + location.search }} />
+      )
     case 'loggedIn':
       return state.user.mustChangePassword ? (
         <CenteredCard title="Choose a new password">

@@ -167,7 +167,7 @@ describe('Voiding a paid order', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('may or may not have been saved')
     expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeEnabled()
-    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Keep order' }))
     expect(await screen.findByRole('heading', { name: 'Order 000123 was voided' })).toBeInTheDocument()
     expect(await screen.findByText('Give back in cash')).toHaveTextContent('Rs. 1,770.00')
     expect(new Set(sent.map(({ requestKey }) => requestKey)).size).toBe(1)

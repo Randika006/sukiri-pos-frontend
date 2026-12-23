@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ListLoading, LoadError } from '@/components/common/ListStates'
+import { Money } from '@/components/common/Money'
 import { OrderDialog } from '@/components/order/OrderDialog'
 import { Button } from '@/components/ui/button'
 import { formatOrderNumber, isOpen, orderStatusNames } from '@/lib/order'
+import type { Order } from '@/types/order'
 import { LowStockLink } from './LowStockLink'
 import { Menu } from './Menu'
 import { OrderPanel } from './OrderPanel'
@@ -50,7 +52,7 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
     return <ClosedOrder orderId={order.id} status={orderStatusNames[order.status]} />
   }
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col gap-4 till:h-full">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">{order ? `Order ${formatOrderNumber(order.id)}` : 'New order'}</h1>
         <div className="flex flex-wrap gap-2">
@@ -58,12 +60,28 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
           {order && <StartAnother />}
         </div>
       </div>
-      <div className="grid gap-6 md:gap-4 lg:gap-6 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <Menu onChoose={editor.addItem} />
+      <div className="grid gap-6 till:min-h-0 till:flex-1 till:grid-rows-[minmax(0,1fr)] md:gap-4 lg:gap-6 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <Menu onChoose={editor.addItem} />
+          {order && order.lines.length > 0 && <GoToOrder order={order} />}
+        </div>
         <OrderPanel order={order} draft={draft} onDraftChange={setDraft} editor={editor} />
       </div>
       {editor.approvalDialog}
     </section>
+  )
+}
+
+/** On a phone the order is below the menu, so its total stays in view while items are chosen. */
+function GoToOrder({ order }: { order: Order }) {
+  return (
+    <Button
+      size="lg"
+      className="sticky bottom-0 justify-between shadow-lg md:hidden"
+      onClick={() => document.getElementById('order')?.scrollIntoView({ behavior: 'smooth' })}
+    >
+      See the order <Money amount={order.total} />
+    </Button>
   )
 }
 

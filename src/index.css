@@ -4,6 +4,8 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* Tills and tablets, with enough height for a page that does not scroll as a whole */
+@custom-variant till (@media (width >= 48rem) and (height >= 34rem));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -67,7 +69,8 @@
     --accent-foreground: oklch(0.205 0 0);
     --warning: oklch(0.92 0.1 90);
     --warning-foreground: oklch(0.4 0.09 70);
-    --destructive: oklch(0.577 0.245 27.325);
+    /* Readable as text on its own light tint, also under the mouse */
+    --destructive: oklch(0.49 0.2 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.6 0.1 160);
@@ -133,4 +136,31 @@
   html {
     @apply font-sans;
     }
+}
+
+/* On a phone, each row of a table becomes a small card, so that its buttons are not off to the side. */
+@media screen and (width < 48rem) {
+  .fold-rows thead {
+    @apply sr-only;
+  }
+  .fold-rows tbody tr {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3;
+  }
+  .fold-rows td {
+    @apply min-w-0 p-0 text-left whitespace-normal;
+  }
+  .fold-rows td:empty {
+    @apply hidden;
+  }
+  .fold-rows td:first-child {
+    @apply basis-full;
+  }
+  /* The buttons */
+  .fold-rows td:last-child:not([data-label]) {
+    @apply basis-full text-right;
+  }
+  .fold-rows td[data-label]::before {
+    content: attr(data-label);
+    @apply block text-muted-foreground;
+  }
 }

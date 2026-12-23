@@ -188,6 +188,28 @@ describe('Day-end report', () => {
     await tap('Preview Z report')
     expect(await screen.findByText(/DAY-END \(Z\) REPORT/)).toBeInTheDocument()
   })
+
+  it('starts at today, whatever day was chosen elsewhere, and keeps the keyboard where it is', async () => {
+    const { handlers } = reportServer()
+    const asked: unknown[] = []
+    const working = handlers['GET /reports/day-end']
+    handlers['GET /reports/day-end'] = (request) => {
+      asked.push(request.params.date)
+      return working(request)
+    }
+    openApp('/reports')
+    await tap('Previous day')
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-12-22')
+    await userEvent.click(screen.getByRole('tab', { name: 'Day end' }))
+
+    expect(await screen.findByRole('button', { name: 'Today' })).toBeDisabled()
+    expect(screen.getByLabelText('Date')).toHaveValue(today())
+    await tap('Previous day')
+    expect(screen.getByRole('button', { name: 'Previous day' })).toHaveFocus()
+    await waitFor(() => expect(asked).toHaveLength(2))
+    await tap('Today')
+    expect(screen.getByLabelText('Date')).toHaveValue(today())
+  })
 })
 
 describe('Low stock report', () => {

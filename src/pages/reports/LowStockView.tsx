@@ -34,7 +34,7 @@ export function LowStockView() {
         </EmptyState>
       )}
       {data && data.length > 0 && (
-        <Table>
+        <Table className="fold-rows">
           <TableHeader>
             <TableRow>
               <TableHead>Ingredient</TableHead>
@@ -62,9 +62,9 @@ export function LowStockView() {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{formatQuantity(quantity, unit)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatQuantity(lowStockLevel, unit)}</TableCell>
-                <TableCell className="text-right font-medium tabular-nums">{formatQuantity(shortfall, unit)}</TableCell>
+                <TableCell data-label="In stock" className="text-right tabular-nums">{formatQuantity(quantity, unit)}</TableCell>
+                <TableCell data-label="Low at" className="text-right tabular-nums">{formatQuantity(lowStockLevel, unit)}</TableCell>
+                <TableCell data-label="Shortfall" className="text-right font-medium tabular-nums">{formatQuantity(shortfall, unit)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

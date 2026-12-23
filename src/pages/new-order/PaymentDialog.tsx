@@ -116,6 +116,7 @@ function PaymentFields({ total }: { total: string }) {
           <FormField
             name="cashReceived"
             label="Cash received"
+            autoFocus
             prefix="Rs."
             inputMode="decimal"
             autoComplete="off"

@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout: async () => {
         await api.logout()
         queryClient.clear()
-        setState({ status: 'loggedOut' })
+        setState({ status: 'loggedOut', left: true })
       },
       changePassword: async (currentPassword, newPassword) => {
         const user = await api.changePassword(currentPassword, newPassword)

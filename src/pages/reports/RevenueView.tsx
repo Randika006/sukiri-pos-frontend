@@ -7,7 +7,7 @@ import { ListLoading, LoadError } from '@/components/common/ListStates'
 import { DayPicker } from '@/components/report/DayPicker'
 import { Button } from '@/components/ui/button'
 import { useRevenueReport } from '@/hooks/useReports'
-import { addDays } from '@/lib/date'
+import { addDays, today } from '@/lib/date'
 import { downloadText } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import type { ReportPeriod } from '@/types/report'
@@ -15,9 +15,8 @@ import { RevenueReportDetails } from './RevenueReportDetails'
 
 const periods: Record<ReportPeriod, string> = { DAY: 'Day', WEEK: 'Week', MONTH: 'Month' }
 
-type RevenueViewProps = { date: string; onDateChange: (date: string) => void }
-
-export function RevenueView({ date, onDateChange }: RevenueViewProps) {
+export function RevenueView() {
+  const [date, setDate] = useState(() => today())
   const [period, setPeriod] = useState<ReportPeriod>('DAY')
   const [exporting, setExporting] = useState(false)
   const { data: report, isPending, isError, error, refetch, isPlaceholderData } = useRevenueReport(period, date)
@@ -52,7 +51,7 @@ export function RevenueView({ date, onDateChange }: RevenueViewProps) {
         </div>
         <DayPicker
           date={date}
-          onChange={onDateChange}
+          onChange={setDate}
           step={periods[period].toLowerCase()}
           previous={current && addDays(current.from, -1)}
           next={current && !current.toDate ? addDays(current.to, 1) : undefined}

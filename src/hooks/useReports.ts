@@ -25,10 +25,10 @@ export function useDayEnd(date: string) {
   })
 }
 
-/** Prints the day-end report, then follows that print until it is finished. */
+/** Prints the day-end report, then follows that print until it is finished. The print of another day is not shown. */
 export function usePrintDayEnd(date: string) {
-  const print = useMutation({ mutationFn: () => api.printDayEnd(date) })
-  const sent = print.data
+  const print = useMutation({ mutationFn: (day: string) => api.printDayEnd(day) })
+  const sent = print.variables === date ? print.data : undefined
   const job = useQuery({
     queryKey: ['printJobs', sent?.id],
     queryFn: () => api.getPrintJob(sent!.id),

@@ -79,6 +79,7 @@ describe('Bill and payment', () => {
     await tap('Take payment')
     const dialog = within(await screen.findByRole('dialog', { name: 'Pay order 000123' }))
     const received = await dialog.findByLabelText('Cash received')
+    expect(received).toHaveFocus()
     await userEvent.type(received, '4000')
     await userEvent.click(dialog.getByRole('button', { name: 'Take payment' }))
     expect(await dialog.findByText('This is less than the total.')).toBeInTheDocument()

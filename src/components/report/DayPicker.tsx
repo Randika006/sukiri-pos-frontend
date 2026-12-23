@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { IconButton } from '@/components/common/IconButton'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { today } from '@/lib/date'
 
@@ -31,6 +32,9 @@ export function DayPicker({ date, onChange, step, previous, next }: DayPickerPro
         onChange={(event) => event.target.value && onChange(event.target.value)}
       />
       <IconButton icon={ChevronRight} label={`Next ${step}`} disabled={!next} onClick={() => next && onChange(next)} />
+      <Button variant="outline" disabled={date === today()} onClick={() => onChange(today())}>
+        Today
+      </Button>
     </div>
   )
 }

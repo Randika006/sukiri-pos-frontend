@@ -5,6 +5,7 @@ import * as api from '@/api/orders'
 import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import { useApproval } from '@/hooks/useApproval'
 import { readOrder, reloadOrder, storeOrder, useOrder } from '@/hooks/useOrders'
+import { menuKey } from '@/hooks/useMenu'
 import { ingredientsKey } from '@/hooks/useStock'
 import type { Item } from '@/types/menu'
 import type { Order, OrderCustomer, OrderLine, OrderType } from '@/types/order'
@@ -120,6 +121,7 @@ export function useOrderEditor(savedId: number | undefined, draft: Draft, onCrea
       const sent = await api.sendOrder(order.id, requestKey)
       unansweredSend.current = undefined
       void queryClient.invalidateQueries({ queryKey: ingredientsKey })
+      void queryClient.invalidateQueries({ queryKey: menuKey })
       return sent
     } catch (error) {
       if (!isAnswerLost(error)) {
