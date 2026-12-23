@@ -30,6 +30,13 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
   )
   const { data: order, isError, error, refetch } = editor.query
 
+  const open = order && isOpen(order.status)
+  // Kept while it changes to paid, so that a payment on another till can be told apart.
+  const [wasOpen, setWasOpen] = useState(false)
+  if (open && !wasOpen) {
+    setWasOpen(true)
+  }
+
   if (orderId !== undefined && !order) {
     return (
       <section className="space-y-4">
@@ -46,9 +53,9 @@ function OrderScreen({ session, orderId }: { session: string; orderId?: number }
     )
   }
   if (order?.status === 'PAID' || order?.status === 'VOIDED') {
-    return <PaidOrder order={order} next={<StartAnother />} />
+    return <PaidOrder order={order} wasOpen={wasOpen} next={<StartAnother />} />
   }
-  if (order && !isOpen(order.status)) {
+  if (order && !open) {
     return <ClosedOrder orderId={order.id} status={orderStatusNames[order.status]} />
   }
   return (

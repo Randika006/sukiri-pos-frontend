@@ -95,10 +95,10 @@ describe('New order screen', () => {
     const totals = screen.getByLabelText('Order totals')
     expect(totals).toHaveTextContent('Service charge (10%)Rs. 120.00')
     expect(totals).toHaveTextContent('VAT (18%)Rs. 237.60')
-    expect(totals).toHaveTextContent('TotalRs. 1,557.60')
+    expect(screen.getByText('Total')).toHaveTextContent('Rs. 1,557.60')
     expect(totals).not.toHaveTextContent('Discount')
     expect(screen.queryByRole('button', { name: 'Takeaway' })).not.toBeInTheDocument()
-    expect(screen.getByText(/To change the type, cancel it/)).toBeInTheDocument()
+    expect(screen.getByText(/To change it, cancel and start/)).toBeInTheDocument()
   })
 
   it('never loses quick taps', async () => {
@@ -164,7 +164,7 @@ describe('New order screen', () => {
     await tap('Takeaway')
     await tap(/Seafood/)
 
-    expect(await screen.findByText('Takeaway order.')).toBeInTheDocument()
+    expect(await screen.findByText('Takeaway.')).toBeInTheDocument()
     expect(requests[1]).toMatchObject({ orderType: 'TAKEAWAY', lines: [{ itemId: 2, quantity: 1 }] })
     // The first one may still arrive late, so it keeps its key and can never become a second order.
     expect(requests[1].requestKey).toBe(requests[0].requestKey)
@@ -631,5 +631,20 @@ describe('New order screen', () => {
 
     await tap('Discount')
     expect(screen.getByRole('textbox', { name: 'Discount' })).toHaveFocus()
+  })
+
+  it('marks and selects the table box when the order needs a table', async () => {
+    const { handlers } = orderServer(testOrder())
+    const message = 'Enter the table before sending the order to the kitchen.'
+    handlers['POST /orders/123/kots'] = () =>
+      problem(400, 'VALIDATION_FAILED', message, { errors: [{ field: 'tableRef', message }] })
+    openApp('/new-order?order=123')
+
+    await tap('Send to kitchen')
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    const table = screen.getByLabelText('Table')
+    expect(table).toHaveFocus()
+    expect(table).toHaveAttribute('aria-invalid', 'true')
+    expect(table).toHaveAccessibleDescription(message)
   })
 })

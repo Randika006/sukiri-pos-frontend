@@ -2,8 +2,14 @@ import { Money } from '@/components/common/Money'
 import { isZero, plainQuantity } from '@/lib/quantity'
 import type { Order } from '@/types/order'
 
+type OrderTotalsProps = {
+  order: Order
+  /** Left out where the total is shown apart from this */
+  withTotal?: boolean
+}
+
 /** Lines that are zero are left out, as on the bill (BILL-04). */
-export function OrderTotals({ order }: { order: Order }) {
+export function OrderTotals({ order, withTotal = true }: OrderTotalsProps) {
   const included = [
     order.pricesIncludeServiceCharge && !isZero(order.serviceCharge) && 'service charge',
     order.pricesIncludeVat && !isZero(order.vat) && 'VAT',
@@ -39,12 +45,14 @@ export function OrderTotals({ order }: { order: Order }) {
               </dd>
             </div>
           ))}
-        <div className="flex items-baseline justify-between gap-4 border-t pt-2 text-lg font-semibold">
-          <dt>Total</dt>
-          <dd>
-            <Money amount={order.total} />
-          </dd>
-        </div>
+        {withTotal && (
+          <div className="flex items-baseline justify-between gap-4 border-t pt-2 text-lg font-semibold">
+            <dt>Total</dt>
+            <dd>
+              <Money amount={order.total} />
+            </dd>
+          </div>
+        )}
       </dl>
       {included.length > 0 && (
         <p className="text-sm text-muted-foreground">Prices include {included.join(' and ')}.</p>
