@@ -97,7 +97,7 @@ function RecipeForm({ recipe, ingredients, onClose }: RecipeFormProps) {
           <FieldArray name="lines">
             {({ push, remove }) => (
               <div className="space-y-3">
-                <div aria-hidden="true" className="flex gap-2 text-sm font-medium">
+                <div aria-hidden="true" className="flex gap-2 text-sm font-medium max-sm:hidden">
                   <span className="flex-1">Ingredient</span>
                   <span className="w-24 sm:w-32">Quantity</span>
                   <span className="w-11" />
@@ -106,8 +106,8 @@ function RecipeForm({ recipe, ingredients, onClose }: RecipeFormProps) {
                   {values.lines.map((line, index) => {
                     const chosen = ingredients.find(({ id }) => String(id) === line.ingredientId)
                     return (
-                      <li key={index} className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
+                      <li key={index} className="flex items-start gap-2 max-sm:flex-wrap">
+                        <div className="min-w-0 flex-1 max-sm:basis-full">
                           <SelectField
                             name={`lines.${index}.ingredientId`}
                             label={`Ingredient ${index + 1}`}
@@ -129,7 +129,7 @@ function RecipeForm({ recipe, ingredients, onClose }: RecipeFormProps) {
                               ))}
                           </SelectField>
                         </div>
-                        <div className="w-24 sm:w-32">
+                        <div className="max-sm:flex-1 sm:w-32">
                           <FormField
                             name={`lines.${index}.quantity`}
                             label={`Quantity ${index + 1}`}

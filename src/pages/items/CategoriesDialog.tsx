@@ -177,7 +177,7 @@ function CategoryForm({ label, initialName, submitLabel, onSubmit, onCancel }: C
         }
       }}
     >
-      {({ isSubmitting, status }) => (
+      {({ isSubmitting, status, errors }) => (
         <Form noValidate className="space-y-2">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -195,7 +195,8 @@ function CategoryForm({ label, initialName, submitLabel, onSubmit, onCancel }: C
               )}
             </div>
           </div>
-          <ErrorMessage>{status}</ErrorMessage>
+          {/* An earlier refusal no longer matters once the name itself is wrong. */}
+          <ErrorMessage>{errors.name ? undefined : status}</ErrorMessage>
         </Form>
       )}
     </Formik>

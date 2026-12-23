@@ -182,4 +182,20 @@ describe('Settings screen', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(calls).not.toContain('GET /settings')
   })
+
+  it('goes to the first wrong detail, and asks before logging out loses changes', async () => {
+    fakeServer({
+      'POST /auth/refresh': () => session(testUser()),
+      'GET /settings': () => ({ status: 200, data: testSettings() }),
+    })
+    openApp('/settings')
+
+    await userEvent.clear(await screen.findByLabelText('Business name'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(await screen.findByText('Not saved. Correct the marked details first.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Business name')).toHaveFocus())
+
+    await userEvent.click(screen.getByRole('link', { name: 'Log out' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeInTheDocument()
+  })
 })

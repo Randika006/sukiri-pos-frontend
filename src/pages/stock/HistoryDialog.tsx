@@ -34,7 +34,7 @@ export function HistoryDialog({ ingredient, onClose }: HistoryDialogProps) {
       {movements.data?.content.length === 0 && <p>No stock has been recorded yet.</p>}
       {movements.data && movements.data.content.length > 0 && (
         <div className="min-w-0 space-y-4">
-          <Table>
+          <Table className="fold-rows">
             <TableHeader>
               <TableRow>
                 <TableHead>When</TableHead>
@@ -57,14 +57,14 @@ export function HistoryDialog({ ingredient, onClose }: HistoryDialogProps) {
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell data-label="Change" className="text-right tabular-nums">
                     {movement.quantityChange.startsWith('-') ? '' : '+'}
                     {formatQuantity(movement.quantityChange, ingredient.unit)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell data-label="Stock after" className="text-right tabular-nums">
                     {formatQuantity(movement.quantityAfter, ingredient.unit)}
                   </TableCell>
-                  <TableCell>{movement.createdBy}</TableCell>
+                  <TableCell data-label="By">{movement.createdBy}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

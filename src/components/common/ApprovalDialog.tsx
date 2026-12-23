@@ -20,6 +20,7 @@ export function ApprovalDialog({ message, onApprove, onClose }: ApprovalDialogPr
         validationSchema={approvalSchema}
         submitLabel="Approve"
         pendingLabel="Checking…"
+        retype="password"
         onCancel={onClose}
         onSubmit={({ username, password }) => onApprove({ username: username.trim(), password })}
       >

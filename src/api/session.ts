@@ -16,10 +16,11 @@ authClient.interceptors.response.use(
 
 // Kept in memory only. In localStorage, any injected script could read it.
 let accessToken: string | null = null
-let userId: number | null = null
+let current: User | null = null
 let renewal: Promise<User> | null = null
 let onLoginEnded: () => void = () => {}
 let onUserChanged: (user: User) => void = () => {}
+let onRoleChanged: (user: User) => void = () => {}
 
 export function getAccessToken() {
   return accessToken
@@ -27,13 +28,13 @@ export function getAccessToken() {
 
 export function startSession(session: Session): User {
   accessToken = session.accessToken
-  userId = session.user.id
+  current = session.user
   return session.user
 }
 
 export function clearSession() {
   accessToken = null
-  userId = null
+  current = null
 }
 
 /** Sets what happens when the server says that the login has ended. */
@@ -49,17 +50,32 @@ export function setUserChangedHandler(handler: (user: User) => void) {
   onUserChanged = handler
 }
 
+/** Sets what happens when an admin gave this user another role. */
+export function setRoleChangedHandler(handler: (user: User) => void) {
+  onRoleChanged = handler
+}
+
+/** After a refusal that an admin should not get. The role may have been taken away. */
+export function checkRole() {
+  if (current?.role === 'ADMIN') {
+    renewSession().catch(() => {})
+  }
+}
+
 /** Gets a new access token with the login cookie. Calls made at the same time share one request. */
 export function renewSession(): Promise<User> {
   renewal ??= authClient
     .post<Session>('/auth/refresh')
     .then((response) => {
-      const before = userId
+      const before = current
       const user = startSession(response.data)
-      if (before !== null && before !== user.id) {
+      if (before !== null && before.id !== user.id) {
         onUserChanged(user)
         // What the earlier user asked for must not be done in the name of this one.
         throw new ApiError('USER_CHANGED', `${user.fullName} logged in in another tab. Nothing was changed.`)
+      }
+      if (before !== null && before.role !== user.role) {
+        onRoleChanged(user)
       }
       return user
     })

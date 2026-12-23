@@ -4,9 +4,26 @@ import * as React from "react"
 import { cn } from "cn"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const container = React.useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = React.useState(false)
+
+  React.useEffect(() => {
+    const element = container.current!
+    const check = () => setScrolls(element.scrollWidth > element.clientWidth)
+    const observer = new ResizeObserver(check)
+    observer.observe(element)
+    observer.observe(element.firstElementChild!)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
+      ref={container}
       data-slot="table-container"
+      // A table that is wider than its place must also scroll with the keyboard.
+      tabIndex={scrolls ? 0 : undefined}
+      role={scrolls ? "region" : undefined}
+      aria-label={scrolls ? "Table, scrolls sideways" : undefined}
       className="relative w-full overflow-x-auto"
     >
       <table

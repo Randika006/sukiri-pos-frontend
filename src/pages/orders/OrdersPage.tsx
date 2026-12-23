@@ -1,6 +1,7 @@
 import { ClipboardList, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { DateInput } from '@/components/common/DateInput'
 import { IconButton } from '@/components/common/IconButton'
 import { EmptyState, ListLoading, LoadError } from '@/components/common/ListStates'
 import { Pagination } from '@/components/common/Pagination'
@@ -9,7 +10,6 @@ import { CustomerPicker } from '@/components/customer/CustomerPicker'
 import { OrderDialog } from '@/components/order/OrderDialog'
 import { OrderTable } from '@/components/order/OrderTable'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useOrders } from '@/hooks/useOrders'
@@ -79,13 +79,12 @@ export function OrdersPage() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Input
-          type="date"
+        <DateInput
           aria-label="Day started"
           className="w-auto"
           value={date}
           disabled={number !== ''}
-          onChange={(event) => filter(() => setDate(event.target.value))}
+          onChange={(chosen) => filter(() => setDate(chosen))}
         />
         <div className="flex min-w-0 items-center gap-1">
           <Button variant="outline" className="min-w-0" disabled={number !== ''} onClick={() => setChoosing(true)}>

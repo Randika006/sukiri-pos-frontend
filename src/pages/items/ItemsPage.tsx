@@ -225,9 +225,9 @@ function ItemRow({ item, onOpen }: ItemRowProps) {
           {item.imageId && (
             <img src={photoUrl(item.imageId)} alt="" loading="lazy" className="size-14 shrink-0 rounded-md object-cover" />
           )}
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{item.name}</span>
+              <span className="font-medium wrap-anywhere">{item.name}</span>
               {!item.active && <Badge variant="outline">Removed</Badge>}
               {item.active && !item.hasRecipe && (
                 <Badge variant="warning" title="An item needs a recipe before it can be sold.">
@@ -238,7 +238,7 @@ function ItemRow({ item, onOpen }: ItemRowProps) {
               {item.active && item.available && !item.inStock && <Badge variant="warning">Out of stock</Badge>}
             </div>
             <p className="text-muted-foreground">{item.categoryName}</p>
-            {item.description && <p className="line-clamp-2 max-w-prose text-muted-foreground">{item.description}</p>}
+            {item.description && <p className="line-clamp-2 max-w-prose wrap-anywhere text-muted-foreground">{item.description}</p>}
           </div>
         </div>
       </TableCell>

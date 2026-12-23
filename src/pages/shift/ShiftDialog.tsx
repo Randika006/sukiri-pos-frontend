@@ -216,24 +216,26 @@ function Figures({ shift, result }: { shift: Shift; result: ShiftResult }) {
     ['Cash refunds', `-${result.cashRefunds}`],
   ]
   return (
-    <dl aria-label="Shift figures" className="space-y-1 rounded-lg bg-muted p-4 text-sm">
-      {rows.map(([label, amount]) => (
-        <Row key={label} label={label} amount={amount} />
-      ))}
-      <div className="space-y-1 border-t pt-2">
+    <section aria-label="Shift figures" className="space-y-2 rounded-lg bg-muted p-4 text-sm">
+      <dl className="space-y-1">
+        {rows.map(([label, amount]) => (
+          <Row key={label} label={label} amount={amount} />
+        ))}
+      </dl>
+      <dl className="space-y-1 border-t pt-2">
         <Row label="Expected cash" amount={result.expectedCash} />
         <Row label="Counted cash" amount={result.countedCash} />
         <div className="flex justify-between gap-4 text-base font-semibold">
           <dt>Difference</dt>
           <dd className="tabular-nums">{describeDifference(result.difference)}</dd>
         </div>
-      </div>
+      </dl>
       {result.differenceReason && <p className="wrap-anywhere">Reason: {result.differenceReason}</p>}
-      <div className="space-y-1 border-t pt-2">
+      <dl className="space-y-1 border-t pt-2">
         <Row label="Card sales (not in the drawer)" amount={result.cardSales} />
         <Row label="Card refunds (not in the drawer)" amount={`-${result.cardRefunds}`} />
-      </div>
-    </dl>
+      </dl>
+    </section>
   )
 }
 
