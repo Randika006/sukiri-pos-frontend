@@ -1,26 +1,26 @@
-import { render, screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter } from 'react-router'
-import { RouterProvider } from 'react-router/dom'
 import { describe, expect, it } from 'vitest'
-import { routes } from './routes'
+import { AxiosError } from 'axios'
+import { openApp } from '@/test/openApp'
+import { fakeServer, notLoggedIn, problem, session, testUser } from '@/test/server'
 
-function open(path: string) {
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)
-}
+const cashier = testUser({ id: 2, username: 'nimal', fullName: 'Nimal', role: 'CASHIER' })
 
 describe('app shell', () => {
   it('starts on the New order screen', async () => {
-    open('/')
+    fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
+    openApp('/')
 
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New order' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('moves between screens and marks the current one', async () => {
-    open('/new-order')
+    fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
+    openApp('/new-order')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Stock' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Stock' }))
 
     expect(await screen.findByRole('heading', { name: 'Stock' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Stock' })).toHaveAttribute('aria-current', 'page')
@@ -28,9 +28,99 @@ describe('app shell', () => {
   })
 
   it('offers a way back from an unknown address', async () => {
-    open('/nowhere')
+    fakeServer({ 'POST /auth/refresh': () => session(testUser()) })
+    openApp('/nowhere')
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Go to New order' })).toHaveAttribute('href', '/new-order')
+  })
+
+  it('shows cashiers only the screens they can use', async () => {
+    fakeServer({ 'POST /auth/refresh': () => session(cashier) })
+    openApp('/users')
+
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    const links = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['Skip to content', 'New order', 'Orders', 'Customers', 'Reports', 'Password'])
+  })
+})
+
+describe('login', () => {
+  it('asks for a login, then opens the page that was wanted', async () => {
+    const { handlers } = fakeServer({
+      'POST /auth/refresh': () => notLoggedIn,
+      'POST /auth/login': () => problem(401, 'BAD_CREDENTIALS', 'The username or password is wrong.'),
+    })
+    openApp('/orders')
+
+    const button = await screen.findByRole('button', { name: 'Log in' })
+    await userEvent.click(button)
+    expect(await screen.findByText('Enter your username.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Username'), ' nimal ')
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong')
+    await userEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The username or password is wrong.')
+    expect(screen.getByLabelText('Password')).toHaveValue('')
+
+    let sent: unknown
+    handlers['POST /auth/login'] = ({ body }) => {
+      sent = body
+      return session(cashier)
+    }
+    await userEvent.type(screen.getByLabelText('Password'), 'right-one')
+    await userEvent.click(button)
+    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
+    expect(sent).toEqual({ username: 'nimal', password: 'right-one' })
+  })
+
+  it('does not ask for a login when the server cannot be reached', async () => {
+    const { handlers } = fakeServer({
+      'POST /auth/refresh': () => {
+        throw new AxiosError('Network Error', 'ERR_NETWORK')
+      },
+    })
+    openApp('/orders')
+    expect(await screen.findByRole('heading', { name: 'Cannot connect' })).toBeInTheDocument()
+
+    handlers['POST /auth/refresh'] = () => session(cashier)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
+  })
+
+  it('makes a user replace a temporary password first', async () => {
+    fakeServer({
+      'POST /auth/refresh': () => session({ ...cashier, mustChangePassword: true }),
+      'POST /auth/change-password': () => session(cashier, 'token-2'),
+    })
+    openApp('/orders')
+
+    expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Current password'), 'temporary')
+    await userEvent.type(screen.getByLabelText('New password'), 'my-own-password')
+    await userEvent.type(screen.getByLabelText('New password again'), 'different')
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(await screen.findByText('The two passwords are different.')).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('New password again'))
+    await userEvent.type(screen.getByLabelText('New password again'), 'my-own-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
+  })
+
+  it('logs out, and says so when that fails', async () => {
+    const { handlers } = fakeServer({
+      'POST /auth/refresh': () => session(cashier),
+      'POST /auth/logout': () => problem(500, 'INTERNAL_ERROR', 'Something went wrong.'),
+    })
+    openApp('/orders')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are still logged in.')
+
+    handlers['POST /auth/logout'] = () => ({ status: 204 })
+    await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument())
   })
 })

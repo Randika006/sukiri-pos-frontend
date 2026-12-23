@@ -1,22 +1,43 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
+import { ChangePasswordPage } from '@/pages/change-password/ChangePasswordPage'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { ErrorPage } from '@/pages/ErrorPage'
+import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { screens } from './navigation'
+import { RequireLogin } from './RequireLogin'
+import { RequireRole } from './RequireRole'
+
+/** Screens that are built. The others show a placeholder. */
+const pages: Record<string, React.ReactNode> = {}
 
 export const routes: RouteObject[] = [
   {
-    element: <AppShell />,
     errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <Navigate to={screens[0].path} replace /> },
-      // Each feature replaces its placeholder with the real page.
-      ...screens.map((screen) => ({
-        path: screen.path,
-        element: <ComingSoonPage screen={screen} />,
-      })),
-      { path: '*', element: <NotFoundPage /> },
+      { path: '/login', element: <LoginPage /> },
+      {
+        element: <RequireLogin />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <Navigate to={screens[0].path} replace /> },
+              ...screens.map((screen) => ({
+                path: screen.path,
+                element: (
+                  <RequireRole roles={screen.roles}>
+                    {pages[screen.path] ?? <ComingSoonPage screen={screen} />}
+                  </RequireRole>
+                ),
+              })),
+              { path: '/change-password', element: <ChangePasswordPage /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
 ]
