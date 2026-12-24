@@ -13,6 +13,14 @@ npm run dev
 
 Open http://localhost:5173.
 
+## Virtual printers
+
+For demonstrations. Start the backend with the profiles `dev,demo,virtual-printer`, then run this and open http://localhost:5174.
+
+```powershell
+npm run printer
+```
+
 ## Check
 
 ```powershell

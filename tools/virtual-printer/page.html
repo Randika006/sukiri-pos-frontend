@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Virtual printers - Sukiri Hotel POS</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #e7ebe8; color: #1b2420; font: 16px/1.4 "Segoe UI", system-ui, sans-serif; }
+      header { padding: 12px 24px; background: #fff; border-bottom: 1px solid #d3dad6; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+      h1 { margin: 0; font-size: 20px; }
+      header p { margin: 0; color: #4d5a53; }
+      #lost { margin: 0; padding: 10px 24px; background: #fbe3a0; color: #573c00; }
+      [hidden] { display: none !important; }
+      main { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+      .printer { min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 0 16px 16px; }
+      .printer + .printer { border-left: 1px solid #d3dad6; }
+      /* The newest paper is first in the page and lowest on the screen, and the view stays at the printer. */
+      .papers { flex: 1; min-height: 0; width: 100%; overflow-y: auto; display: flex; flex-direction: column-reverse; align-items: center; }
+      .empty { margin: auto; color: #4d5a53; }
+      .roll { flex: none; overflow: hidden; padding: 0 10px; }
+      .roll:not(:first-child) { margin-bottom: 18px; }
+      .roll.new { animation: feed var(--time) linear; }
+      @keyframes feed { from { height: 0; } to { height: var(--height); } }
+      .paper { width: calc(48ch + 40px); max-width: 100%; margin: 0; padding: 14px 20px 6px; background: #fff; color: #111; box-shadow: 0 1px 6px rgb(0 0 0 / 22%); font: 13px/1.4 Consolas, "Courier New", monospace; }
+      .paper.cut { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), 97.5% 100%, 95% calc(100% - 5px), 92.5% 100%, 90% calc(100% - 5px), 87.5% 100%, 85% calc(100% - 5px), 82.5% 100%, 80% calc(100% - 5px), 77.5% 100%, 75% calc(100% - 5px), 72.5% 100%, 70% calc(100% - 5px), 67.5% 100%, 65% calc(100% - 5px), 62.5% 100%, 60% calc(100% - 5px), 57.5% 100%, 55% calc(100% - 5px), 52.5% 100%, 50% calc(100% - 5px), 47.5% 100%, 45% calc(100% - 5px), 42.5% 100%, 40% calc(100% - 5px), 37.5% 100%, 35% calc(100% - 5px), 32.5% 100%, 30% calc(100% - 5px), 27.5% 100%, 25% calc(100% - 5px), 22.5% 100%, 20% calc(100% - 5px), 17.5% 100%, 15% calc(100% - 5px), 12.5% 100%, 10% calc(100% - 5px), 7.5% 100%, 5% calc(100% - 5px), 2.5% 100%, 0 calc(100% - 5px)); }
+      .line { display: block; height: 1.4em; white-space: pre; }
+      .line.tall { height: 2.5em; }
+      .line.tall > span { display: inline-block; transform: scaleY(1.8); transform-origin: top; }
+      .line.bold { font-weight: 700; }
+      .body { flex: none; width: 100%; max-width: 480px; padding: 0 20px 16px; background: #28332d; color: #fff; border-radius: 6px 6px 14px 14px; }
+      .slot { height: 8px; margin: 0 -8px 12px; background: #0d120f; border-radius: 0 0 6px 6px; }
+      .name { display: flex; align-items: center; gap: 10px; }
+      h2 { margin: 0; font-size: 18px; }
+      .light { width: 12px; height: 12px; border-radius: 50%; background: #5fd38d; }
+      .light.off { background: #6c7871; }
+      .light.paper, .light.cover { background: #ffc24b; }
+      .address { margin-left: auto; color: #c3cec8; font-size: 14px; }
+      fieldset { border: 0; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      legend { padding: 0; margin-bottom: 6px; color: #c3cec8; font-size: 14px; }
+      label { position: relative; }
+      label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+      label span, button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 8px; border: 1px solid #75827b; border-radius: 8px; text-align: center; font: inherit; font-size: 14px; }
+      input:checked + span { background: #fff; color: #1b2420; border-color: #fff; font-weight: 600; }
+      input:focus-visible + span, button:focus-visible { outline: 3px solid #ffc24b; outline-offset: 2px; }
+      button { background: none; color: #fff; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: default; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      @media (max-width: 899px) { body { height: auto; } .printer { height: 90dvh; } .printer + .printer { border-left: 0; } .paper { font-size: min(13px, 2.9vw); } }
+      @media (prefers-reduced-motion: reduce) { .roll.new { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Virtual printers</h1>
+      <p>For demonstrations. They receive the same data as real network printers.</p>
+    </header>
+    <p id="lost" role="alert" hidden>The virtual printers have stopped. Start them again with "npm run printer".</p>
+    <main></main>
+    <p id="news" class="sr" role="status"></p>
+    <template>
+      <section class="printer">
+        <div class="papers" tabindex="0"><p class="empty">Nothing printed yet</p></div>
+        <div class="body">
+          <div class="slot"></div>
+          <div class="name"><span class="light"></span><h2></h2><span class="address"></span></div>
+          <fieldset><legend>Printer is</legend></fieldset>
+          <button type="button">Tear off all paper</button>
+        </div>
+      </section>
+    </template>
+    <script type="module">
+      const STATES = { on: 'On', off: 'Off', paper: 'Out of paper', cover: 'Cover open' }
+      const MILLIS_PER_LINE = 45
+      const main = document.querySelector('main')
+      const news = document.querySelector('#news')
+      const lost = document.querySelector('#lost')
+      const sections = new Map()
+
+      const post = (id, action, body = {}) =>
+        fetch(`/printers/${id}/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+
+      function addPrinter({ id, name, address }) {
+        const section = document.querySelector('template').content.cloneNode(true).firstElementChild
+        section.setAttribute('aria-label', name)
+        section.querySelector('h2').textContent = name
+        section.querySelector('.address').textContent = address
+        section.querySelector('.papers').setAttribute('aria-label', `Paper from the ${name.toLowerCase()}`)
+        for (const [state, text] of Object.entries(STATES)) {
+          const label = document.createElement('label')
+          const input = Object.assign(document.createElement('input'), { type: 'radio', name: id, value: state })
+          input.addEventListener('change', () => post(id, 'state', { state }))
+          label.append(input, Object.assign(document.createElement('span'), { textContent: text }))
+          section.querySelector('fieldset').append(label)
+        }
+        section.querySelector('button').addEventListener('click', () => post(id, 'clear'))
+        main.append(section)
+        return { section, shown: new Map(), first: true }
+      }
+
+      /** Text only, never HTML: a ticket holds what people typed. */
+      function createPaper({ lines, cut, at }) {
+        const roll = document.createElement('article')
+        roll.className = 'roll'
+        roll.setAttribute('aria-label', `Printed at ${new Date(at).toLocaleTimeString()}`)
+        roll.style.setProperty('--time', `${lines.length * MILLIS_PER_LINE}ms`)
+        const paper = Object.assign(document.createElement('div'), { className: cut ? 'paper cut' : 'paper' })
+        for (const { text, tall, bold } of lines) {
+          const line = document.createElement('span')
+          line.className = `line${tall ? ' tall' : ''}${bold ? ' bold' : ''}`
+          line.append(Object.assign(document.createElement('span'), { textContent: text }))
+          paper.append(line)
+        }
+        roll.append(paper)
+        return roll
+      }
+
+      function show(printer) {
+        if (!sections.has(printer.id)) sections.set(printer.id, addPrinter(printer))
+        const view = sections.get(printer.id)
+        const { section, shown } = view
+        section.querySelector('.light').className = `light ${printer.state}`
+        section.querySelector(`input[value="${printer.state}"]`).checked = true
+        section.querySelector('button').disabled = printer.papers.length === 0
+        section.querySelector('.empty').hidden = printer.papers.length > 0
+
+        const papers = section.querySelector('.papers')
+        // The program was started again, so its numbers begin at 1 again.
+        const key = (paper) => `${paper.number} ${paper.at}`
+        const current = new Set(printer.papers.map(key))
+        for (const [old, element] of shown) {
+          if (!current.has(old)) {
+            element.remove()
+            shown.delete(old)
+          }
+        }
+        for (const paper of printer.papers) {
+          if (shown.has(key(paper))) continue
+          const element = createPaper(paper)
+          if (!view.first) {
+            element.classList.add('new')
+            news.textContent = `The ${printer.name.toLowerCase()} printed something.`
+            papers.scrollTop = 0
+          }
+          papers.prepend(element)
+          // The top comes out first, so the paper grows by its real height.
+          element.style.setProperty('--height', `${element.scrollHeight}px`)
+          shown.set(key(paper), element)
+        }
+        view.first = false
+      }
+
+      const events = new EventSource('/events')
+      events.onmessage = ({ data }) => {
+        lost.hidden = true
+        JSON.parse(data).forEach(show)
+      }
+      events.onerror = () => {
+        lost.hidden = false
+      }
+    </script>
+  </body>
+</html>
