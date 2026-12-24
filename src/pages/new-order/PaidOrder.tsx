@@ -2,6 +2,7 @@ import { CircleCheck, CircleX } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Money } from '@/components/common/Money'
 import { BillSection } from '@/components/order/BillSection'
+import { KitchenTickets } from '@/components/order/KitchenTickets'
 import { TaxInvoiceSection } from '@/components/order/TaxInvoiceSection'
 import { VoidDialog } from '@/components/order/VoidDialog'
 import { VoidOrder } from '@/components/order/VoidOrder'
@@ -57,6 +58,8 @@ export function PaidOrder({ order, next, wasOpen }: PaidOrderProps) {
         </p>
       )}
       <BillSection orderId={order.id} />
+      {/* Takeaway may have been sent only now, so the cashier must see whether the ticket printed. */}
+      {order.orderType === 'TAKEAWAY' && <KitchenTickets orderId={order.id} />}
       <TaxInvoiceSection order={order} />
       <div className="flex flex-wrap items-center gap-2">
         {next}

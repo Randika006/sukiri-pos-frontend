@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as api from '@/api/bills'
 import type { Order } from '@/types/order'
 import { isPrinting } from '@/types/print'
+import { menuKey } from './useMenu'
 import { reloadOrder, storeOrder } from './useOrders'
 import { shiftsKey } from './useShifts'
 
@@ -52,7 +53,15 @@ function useMoneyChange<Input>(orderId: number, change: (input: Input) => Promis
 }
 
 export function usePayOrder(orderId: number) {
-  return useMoneyChange(orderId, (payment: api.NewPayment) => api.payOrder(orderId, payment))
+  const queryClient = useQueryClient()
+  return useMoneyChange(orderId, async (payment: api.NewPayment) => {
+    const order = await api.payOrder(orderId, payment)
+    if (payment.sendToKitchen) {
+      // Sending uses stock, so something may have run out.
+      void queryClient.invalidateQueries({ queryKey: menuKey })
+    }
+    return order
+  })
 }
 
 export function useVoidOrder(orderId: number) {
