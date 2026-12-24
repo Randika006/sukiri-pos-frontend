@@ -9,6 +9,8 @@ export type NewPayment = {
   expectedTotal: string
   cashReceived?: string
   cardReference?: string
+  /** For takeaway: also sends what the kitchen does not have yet. Both happen, or neither. */
+  sendToKitchen?: true
 }
 
 export type OrderVoid = { requestKey: string; reason: string; approval?: Approval }
