@@ -1,6 +1,6 @@
 import { useFormikContext } from 'formik'
 import type { NewPayment } from '@/api/bills'
-import { isAnswerLost } from '@/api/errors'
+import { ApiError, isAnswerLost, toApiError } from '@/api/errors'
 import { AppDialog } from '@/components/common/AppDialog'
 import { DialogForm } from '@/components/common/DialogForm'
 import { FormField } from '@/components/common/FormField'
@@ -16,6 +16,7 @@ import { markPaidHere } from '@/lib/paid-here'
 import { changeDue, usualNotesFor } from '@/lib/cash'
 import { formatMoney } from '@/lib/money'
 import { formatOrderNumber } from '@/lib/order'
+import { describeSendFailure } from '@/lib/shortage'
 import type { PaymentMethod } from '@/types/bill'
 import type { Order } from '@/types/order'
 import { paymentSchema } from '@/validation/order'
@@ -24,13 +25,22 @@ type PaymentDialogProps = { order: Order; onClose: () => void }
 
 type Values = { method: PaymentMethod; cashReceived: string; cardReference: string }
 
+/** If the kitchen does not have everything yet, the payment also sends it. Only offered for takeaway (PAY-10). */
+const alsoSends = ({ orderType, lines }: Order) =>
+  orderType === 'TAKEAWAY' && lines.some(({ status }) => status === 'PENDING')
+
 export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
   const shift = useCurrentShift()
+  const sends = alsoSends(order)
 
   return (
     <AppDialog
-      title={`Pay order ${formatOrderNumber(order.id)}`}
-      description="The whole amount is paid at once, in cash or by card. The bill prints by itself."
+      title={`Pay ${sends ? 'and send ' : ''}order ${formatOrderNumber(order.id)}`}
+      description={
+        sends
+          ? 'Take the whole amount first. The order then goes to the kitchen, and the bill prints by itself.'
+          : 'The whole amount is paid at once, in cash or by card. The bill prints by itself.'
+      }
       onClose={onClose}
     >
       <p className="flex items-baseline justify-between gap-4 text-lg font-semibold">
@@ -52,6 +62,7 @@ export function PaymentDialog({ order, onClose }: PaymentDialogProps) {
 function PaymentForm({ order, onClose }: PaymentDialogProps) {
   const pay = usePayOrder(order.id)
   const { once, unsure } = useSafeRepeat()
+  const sends = alsoSends(order)
 
   /** Remembers that this till took the payment, also when the answer is lost. Only then does it give the change. */
   async function payHere(payment: NewPayment) {
@@ -60,7 +71,10 @@ function PaymentForm({ order, onClose }: PaymentDialogProps) {
       return await pay.mutateAsync(payment)
     } catch (error) {
       markPaidHere(order.id, isAnswerLost(error))
-      throw error
+      const { code } = toApiError(error)
+      throw code === 'INSUFFICIENT_STOCK'
+        ? new ApiError(code, `${describeSendFailure(error)} No payment was taken, and nothing was sent.`)
+        : error
     }
   }
 
@@ -70,7 +84,7 @@ function PaymentForm({ order, onClose }: PaymentDialogProps) {
     <DialogForm
       initialValues={initialValues}
       validationSchema={paymentSchema(order.total)}
-      submitLabel={unsure ? 'Try again' : 'Take payment'}
+      submitLabel={unsure ? 'Try again' : sends ? 'Pay and send' : 'Take payment'}
       pendingLabel="Taking payment…"
       locked={unsure}
       onCancel={onClose}
@@ -80,6 +94,7 @@ function PaymentForm({ order, onClose }: PaymentDialogProps) {
             requestKey,
             method,
             expectedTotal: order.total,
+            ...(sends && { sendToKitchen: true }),
             ...(method === 'CASH' ? { cashReceived: cashReceived.trim() } : { cardReference: cardReference.trim() }),
           }),
         )

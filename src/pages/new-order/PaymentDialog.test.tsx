@@ -220,6 +220,70 @@ describe('Bill and payment', () => {
     expect(screen.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
   })
 
+  describe('for takeaway', () => {
+    const draft = testOrder({ orderType: 'TAKEAWAY', tableRef: null, total: '4555.98' })
+    const ticket = {
+      id: 57,
+      type: 'NEW',
+      lastPrint: { id: 2, status: 'FAILED', heading: null, error: 'The kitchen printer is off.', content: 'KOT\n' },
+    }
+
+    it('pays and sends in one step, and shows whether the ticket printed', async () => {
+      const { calls, handlers, payments } = billingServer()
+      const paying = handlers['POST /orders/123/payment']
+      handlers['GET /orders/123'] = () => ({ status: 200, data: draft })
+      handlers['POST /orders/123/payment'] = (request) => {
+        void paying(request)
+        const paid = { ...draft, status: 'PAID', lines: [testLine({ status: 'SENT' })] }
+        handlers['GET /orders/123'] = () => ({ status: 200, data: paid })
+        handlers['GET /orders/123/kots'] = () => ({ status: 200, data: [ticket] })
+        return { status: 200, data: paid }
+      }
+      openApp('/new-order?order=123')
+
+      expect(await screen.findByRole('button', { name: 'Send to kitchen' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
+      await tap('Pay and send')
+      const dialog = within(await screen.findByRole('dialog', { name: 'Pay and send order 000123' }))
+      await userEvent.click(await dialog.findByRole('button', { name: 'Rs. 5,000' }))
+      await userEvent.click(dialog.getByRole('button', { name: 'Pay and send' }))
+
+      expect(await screen.findByRole('heading', { name: 'Order 000123 is paid' })).toBeInTheDocument()
+      expect(await screen.findByText('Change to give')).toHaveTextContent('Rs. 444.02')
+      const tickets = within(await screen.findByRole('region', { name: 'Kitchen tickets' }))
+      expect(tickets.getByText(/The kitchen printer is off/)).toBeInTheDocument()
+      expect(payments[0]).toMatchObject({ expectedTotal: '4555.98', sendToKitchen: true })
+      expect(calls).not.toContain('POST /orders/123/kots')
+    })
+
+    it('says that no payment was taken when stock is short', async () => {
+      const { handlers } = billingServer()
+      handlers['GET /orders/123'] = () => ({ status: 200, data: draft })
+      handlers['POST /orders/123/payment'] = () =>
+        problem(409, 'INSUFFICIENT_STOCK', 'Not enough stock. Chicken: 200 g left, 300 g needed.', {
+          shortages: [{ ingredient: 'Chicken', items: ['Chicken Kottu'] }],
+        })
+      openApp('/new-order?order=123')
+
+      await tap('Pay and send')
+      await tap('Exact amount')
+      const dialog = within(screen.getByRole('dialog'))
+      await userEvent.click(dialog.getByRole('button', { name: 'Pay and send' }))
+      expect(await dialog.findByRole('alert')).toHaveTextContent(
+        'Needed for: Chicken Kottu. No payment was taken, and nothing was sent.',
+      )
+    })
+
+    it('is not offered for dine-in', async () => {
+      const { handlers } = billingServer()
+      handlers['GET /orders/123'] = () => ({ status: 200, data: testOrder({ tableRef: '5' }) })
+      openApp('/new-order?order=123')
+
+      expect(await screen.findByRole('button', { name: 'Send to kitchen' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Pay and send' })).not.toBeInTheDocument()
+    })
+  })
+
   it('says so when another till took the payment', async () => {
     const { handlers } = billingServer()
     openApp('/new-order?order=123')

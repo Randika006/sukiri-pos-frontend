@@ -11,7 +11,7 @@ function summary(changes: Partial<OrderSummary>): OrderSummary {
 }
 
 describe('Orders screen', () => {
-  it('shows open orders first, and marks those from an earlier day', async () => {
+  it('shows all orders at first, and marks open ones from an earlier day', async () => {
     const searches: unknown[] = []
     fakeServer({
       'POST /auth/refresh': () => session(testUser({ role: 'CASHIER' })),
@@ -27,7 +27,7 @@ describe('Orders screen', () => {
     expect(row.getByText('Walk-in')).toBeInTheDocument()
     expect(row.getByText('From an earlier day')).toBeInTheDocument()
     expect(row.getByRole('link', { name: 'Open order 000123' })).toHaveAttribute('href', '/new-order?order=123')
-    expect(searches[0]).toMatchObject({ open: true, page: 0 })
+    expect(searches[0]).toEqual({ page: 0 })
   })
 
   it('finds an order by its number and shows it', async () => {
@@ -49,7 +49,7 @@ describe('Orders screen', () => {
     })
     openApp('/orders')
 
-    expect(await screen.findByText('No open orders')).toBeInTheDocument()
+    expect(await screen.findByText('No orders yet')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Order number'), '000x123')
     expect(screen.getByLabelText('Order number')).toHaveValue('000123')
     await userEvent.click(await screen.findByRole('button', { name: 'View order 000123' }))
@@ -59,6 +59,23 @@ describe('Orders screen', () => {
     expect(dialog.getByText('1 × Chicken Kottu')).toBeInTheDocument()
     expect(searches.at(-1)).toMatchObject({ number: '000123' })
     expect(searches.at(-1)?.open).toBeUndefined()
+  })
+
+  it('can show only the open orders', async () => {
+    const searches: unknown[] = []
+    fakeServer({
+      'POST /auth/refresh': () => session(testUser({ role: 'CASHIER' })),
+      'GET /orders': ({ params }) => {
+        searches.push(params)
+        return { status: 200, data: pageOf([]) }
+      },
+    })
+    openApp('/orders')
+
+    expect(await screen.findByText('No orders yet')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'Open orders')
+    expect(await screen.findByText('No open orders')).toBeInTheDocument()
+    expect(searches.at(-1)).toMatchObject({ open: true, page: 0 })
   })
 
   it('filters by status', async () => {

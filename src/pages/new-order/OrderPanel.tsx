@@ -19,6 +19,7 @@ import { useOnePress } from '@/hooks/useOnePress'
 import { usePrintBill } from '@/hooks/useBills'
 import { formatOrderNumber } from '@/lib/order'
 import { formatPhone } from '@/lib/phone'
+import { describeSendFailure } from '@/lib/shortage'
 import { cn } from '@/lib/utils'
 import type { Order, OrderCustomer, OrderLine, OrderType } from '@/types/order'
 import { tableSchema } from '@/validation/order'
@@ -54,7 +55,10 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
 
   const toSend = order?.lines.filter(({ status }) => status === 'PENDING').length ?? 0
 
-  // Everything must be with the kitchen before the customer is asked to pay (ORD-05).
+  // Takeaway is usually paid first, and then sent in the same step (PAY-10).
+  const canPayAndSend = orderType === 'TAKEAWAY' && toSend > 0
+
+  // Otherwise everything must be with the kitchen before the customer is asked to pay (ORD-05).
   const canBill = toSend === 0 && order?.lines.some(({ status }) => status === 'SENT')
 
   async function send(order: Order) {
@@ -167,9 +171,21 @@ export function OrderPanel({ order, draft, onDraftChange, editor }: OrderPanelPr
           </p>
           {/* A failure is about the order as it was. Any change to it may have solved the problem. */}
           {sendFailure?.order === order && <ErrorMessage>{sendFailure.message}</ErrorMessage>}
+          {canPayAndSend && (
+            // The total to pay must include every tap.
+            <Button size="lg" disabled={sending || editor.isPending} onClick={() => setDialog({ kind: 'payment' })}>
+              <Banknote aria-hidden="true" />
+              Pay and send
+            </Button>
+          )}
           {toSend > 0 && (
             // Not disabled by other changes: leaving the table box saves it, and that must not swallow this tap.
-            <Button size="lg" disabled={sending} onClick={() => send(order)}>
+            <Button
+              size={canPayAndSend ? 'default' : 'lg'}
+              variant={canPayAndSend ? 'outline' : 'default'}
+              disabled={sending}
+              onClick={() => send(order)}
+            >
               <ChefHat aria-hidden="true" />
               {sending
                 ? 'Sending…'
@@ -336,16 +352,6 @@ function BillButtons({ orderId, onPay }: { orderId: number; onPay: () => void })
       {previewing && <BillPreviewDialog orderId={orderId} onClose={() => setPreviewing(false)} />}
     </div>
   )
-}
-
-/** Names the items that a missing ingredient is for, so the cashier knows what to take off. */
-function describeSendFailure(error: unknown): string {
-  const { code, message, problem } = toApiError(error)
-  if (code !== 'INSUFFICIENT_STOCK') {
-    return message
-  }
-  const items = new Set(((problem?.shortages ?? []) as { items: string[] }[]).flatMap((shortage) => shortage.items))
-  return `${message} Needed for: ${[...items].join(', ')}.`
 }
 
 /** Saved when the cashier leaves the box or presses Enter */

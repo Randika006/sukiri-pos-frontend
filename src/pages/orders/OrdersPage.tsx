@@ -21,7 +21,7 @@ const LONGEST_NUMBER = 12
 
 export function OrdersPage() {
   const [number, setNumber] = useState('')
-  const [show, setShow] = useState<'OPEN' | 'ALL' | OrderStatus>('OPEN')
+  const [show, setShow] = useState<'OPEN' | 'ALL' | OrderStatus>('ALL')
   const [date, setDate] = useState('')
   const [customer, setCustomer] = useState<OrderCustomer>()
   const [choosing, setChoosing] = useState(false)
@@ -42,7 +42,9 @@ export function OrdersPage() {
         },
   )
 
-  const onlyOpen = show === 'OPEN' && !wanted && !date && !customer
+  const unfiltered = !wanted && !date && !customer
+  const onlyOpen = show === 'OPEN' && unfiltered
+  const noneYet = show === 'ALL' && unfiltered
 
   /** A new filter starts again from the first page. */
   function filter(change: () => void) {
@@ -71,8 +73,8 @@ export function OrdersPage() {
           disabled={number !== ''}
           onChange={(event) => filter(() => setShow(event.target.value as typeof show))}
         >
-          <NativeSelectOption value="OPEN">Open orders</NativeSelectOption>
           <NativeSelectOption value="ALL">All orders</NativeSelectOption>
+          <NativeSelectOption value="OPEN">Open orders</NativeSelectOption>
           {(['PAID', 'CANCELLED', 'VOIDED'] as const).map((status) => (
             <NativeSelectOption key={status} value={status}>
               {orderStatusNames[status]}
@@ -105,10 +107,12 @@ export function OrdersPage() {
       {orders.isPending && <ListLoading label="Loading orders…" />}
       {orders.isError && <LoadError error={orders.error} onRetry={() => orders.refetch()} />}
       {orders.data?.content.length === 0 && (
-        <EmptyState icon={ClipboardList} title={onlyOpen ? 'No open orders' : 'No orders found'}>
+        <EmptyState icon={ClipboardList} title={onlyOpen ? 'No open orders' : noneYet ? 'No orders yet' : 'No orders found'}>
           {onlyOpen
             ? 'Every order is finished. To see past orders, choose All orders.'
-            : 'Try a different number, status, day or customer.'}
+            : noneYet
+              ? 'The first order will appear here.'
+              : 'Try a different number, status, day or customer.'}
         </EmptyState>
       )}
       {orders.data && orders.data.content.length > 0 && (
